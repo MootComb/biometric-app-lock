@@ -6,9 +6,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
@@ -56,6 +58,7 @@ import eu.hxreborn.biometricapplock.ui.screen.settings.PreferenceRow
 import eu.hxreborn.biometricapplock.ui.screen.settings.SettingsSectionHeader
 import eu.hxreborn.biometricapplock.ui.screen.settings.SwitchPreferenceRow
 import eu.hxreborn.biometricapplock.ui.theme.Tokens
+import eu.hxreborn.biometricapplock.util.SecretHasher
 
 @Composable
 fun TemplateEditorScreen(
@@ -68,6 +71,7 @@ fun TemplateEditorScreen(
     val existing = app.templateRepository.byId(templateId)
     var template by remember(templateId) { mutableStateOf(existing ?: Template(id = templateId)) }
     var showRelockDialog by rememberSaveable { mutableStateOf(false) }
+    var showSecretDialog by rememberSaveable { mutableStateOf(false) }
     var newSsid by rememberSaveable { mutableStateOf("") }
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
 
@@ -79,6 +83,23 @@ fun TemplateEditorScreen(
     fun update(updated: Template) {
         template = updated
         app.templateRepository.save(updated)
+    }
+
+    if (showSecretDialog) {
+        val minLength = if (template.secretType == SecretType.PIN) template.pinLength else 4
+        val maxLength = if (template.secretType == SecretType.PIN) template.pinLength else 64
+        SecretSetupDialog(
+            secretType = template.secretType,
+            minLength = minLength,
+            maxLength = maxLength,
+            onConfirm = { secret ->
+                val salt = SecretHasher.randomSalt()
+                val hash = SecretHasher.hash(secret, salt)
+                update(template.copy(secretHash = hash, secretSalt = salt))
+                showSecretDialog = false
+            },
+            onDismiss = { showSecretDialog = false },
+        )
     }
 
     if (showRelockDialog) {
@@ -231,9 +252,93 @@ fun TemplateEditorScreen(
                         ChoiceButtonGroup(
                             options = SecretType.entries,
                             selected = template.secretType,
-                            onSelect = { update(template.copy(secretType = it)) },
+                            onSelect = { newType ->
+                                val reset =
+                                    if (newType != template.secretType) {
+                                        template.copy(
+                                            secretType = newType,
+                                            secretHash = null,
+                                            secretSalt = null,
+                                        )
+                                    } else {
+                                        template.copy(secretType = newType)
+                                    }
+                                update(reset)
+                            },
                             label = { secretTypeLabel(it) },
                         )
+                        if (template.secretType != SecretType.NONE) {
+                            Spacer(Modifier.height(Tokens.SpacingSm))
+                            Text(
+                                text =
+                                    if (template.secretHash != null) {
+                                        stringResource(R.string.templates_secret_set)
+                                    } else {
+                                        stringResource(R.string.templates_secret_not_set)
+                                    },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Spacer(Modifier.height(Tokens.SpacingSm))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(Tokens.SpacingSm),
+                            ) {
+                                TextButton(
+                                    onClick = { showSecretDialog = true },
+                                ) {
+                                    Text(
+                                        stringResource(
+                                            if (template.secretHash != null) {
+                                                R.string.templates_secret_change
+                                            } else {
+                                                R.string.templates_secret_set_action
+                                            },
+                                        ),
+                                    )
+                                }
+                                if (template.secretHash != null) {
+                                    TextButton(
+                                        onClick = {
+                                            update(
+                                                template.copy(
+                                                    secretHash = null,
+                                                    secretSalt = null,
+                                                ),
+                                            )
+                                        },
+                                    ) {
+                                        Text(stringResource(R.string.templates_secret_clear))
+                                    }
+                                }
+                            }
+                        }
+                        if (template.secretType == SecretType.PIN) {
+                            Spacer(Modifier.height(Tokens.SpacingSm))
+                            Text(
+                                text = stringResource(R.string.templates_pin_length_title),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            ChoiceButtonGroup(
+                                options = listOf(4, 6, 8, 12),
+                                selected = template.pinLength,
+                                onSelect = { update(template.copy(pinLength = it)) },
+                                label = { it.toString() },
+                            )
+                        }
+                        if (template.secretType == SecretType.PATTERN) {
+                            Spacer(Modifier.height(Tokens.SpacingSm))
+                            Text(
+                                text = stringResource(R.string.templates_pattern_size_title),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            ChoiceButtonGroup(
+                                options = listOf(3, 4, 5, 6),
+                                selected = template.patternSize,
+                                onSelect = { update(template.copy(patternSize = it)) },
+                                label = { "$it" + "x" + "$it" },
+                            )
+                        }
                     }
                 }
             }

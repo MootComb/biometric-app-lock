@@ -1,6 +1,6 @@
+
 package eu.hxreborn.biometricapplock
 
-import android.app.Activity
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.LauncherApps
@@ -11,7 +11,12 @@ import android.hardware.biometrics.BiometricPrompt
 import android.os.Bundle
 import android.os.CancellationSignal
 import android.util.Log
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
 import eu.hxreborn.biometricapplock.prefs.Prefs
+import eu.hxreborn.biometricapplock.prefs.SecretType
+import eu.hxreborn.biometricapplock.prefs.Template
+import eu.hxreborn.biometricapplock.ui.screen.SecretPrompt
 import eu.hxreborn.biometricapplock.util.METHODS_ALL
 import eu.hxreborn.biometricapplock.util.METHOD_BIOMETRIC
 import eu.hxreborn.biometricapplock.util.METHOD_CREDENTIAL
@@ -28,7 +33,7 @@ private const val TAG = "BiometricAppLock"
  * passes, sends a one-time token back so the hook resumes the real launch. Translucent by default.
  * [OpaqueAuthActivity] is the solid variant for OEMs that cancel the see-through prompt.
  */
-open class BiometricAuthActivity : Activity() {
+open class BiometricAuthActivity : ComponentActivity() {
     private var targetPkg: String? = null
     private var authToken: String? = null
     private var uninstallAuth = false
@@ -114,8 +119,14 @@ open class BiometricAuthActivity : Activity() {
         val bm = getSystemService(BiometricManager::class.java)
         // an unusable per-app policy keeps the app locked, never widens to the global one
         val methods = forceMethods ?: (packageKey?.let(::appMethods) ?: globalMethods())
+        val template = templateForTarget()
+        val hasSecret = template.secretType != SecretType.NONE && template.secretHash != null
         val authenticators = usableAuthenticators(bm, methods, this)
         if (authenticators == null) {
+            if (hasSecret) {
+                showSecretPrompt(template)
+                return
+            }
             Log.w(TAG, "no usable auth method methods=$methods pkg=$targetPkg")
             onResult(AUTH_CANCELLED)
             return
@@ -189,10 +200,21 @@ open class BiometricAuthActivity : Activity() {
                 .setConfirmationRequired(requireConfirmation)
                 .setAllowedAuthenticators(authenticators)
         if (authenticators and Authenticators.DEVICE_CREDENTIAL == 0) {
-            builder.setNegativeButton(getString(android.R.string.cancel), executor) { _, _ ->
-                cancellation.cancel()
-                stopMiuiFace()
-                onResult(AUTH_CANCELLED)
+            if (hasSecret) {
+                builder.setNegativeButton(
+                    getString(R.string.secret_use_password),
+                    executor,
+                ) { _, _ ->
+                    cancellation.cancel()
+                    stopMiuiFace()
+                    showSecretPrompt(template)
+                }
+            } else {
+                builder.setNegativeButton(getString(android.R.string.cancel), executor) { _, _ ->
+                    cancellation.cancel()
+                    stopMiuiFace()
+                    onResult(AUTH_CANCELLED)
+                }
             }
         }
         builder.build().authenticate(
@@ -225,6 +247,25 @@ open class BiometricAuthActivity : Activity() {
                 }
             },
         )
+    }
+
+    private fun templateForTarget(): Template {
+        val app = App.from(this)
+        val pkg = targetPkg ?: return app.templateRepository.defaultTemplate()
+        val userId = intent.getIntExtra(EXTRA_TARGET_USER_ID, 0)
+        val id = app.appOverridesRepository.templateId("$pkg:$userId")
+        return id?.let { app.templateRepository.byId(it) }
+            ?: app.templateRepository.defaultTemplate()
+    }
+
+    private fun showSecretPrompt(template: Template) {
+        setContent {
+            SecretPrompt(
+                template = template,
+                onSuccess = { onResult(AUTH_OK) },
+                onCancel = { onResult(AUTH_CANCELLED) },
+            )
+        }
     }
 
     private fun appMethods(packageKey: String): Int? =

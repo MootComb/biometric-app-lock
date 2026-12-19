@@ -356,4 +356,22 @@
     <string name="app_detail_template_default">Default</string>
     <string name="app_detail_template_dialog_title">Choose template</string>
     <string name="app_detail_template_selected">Selected</string>
+    <string name="secret_pin_title">Enter PIN</string>
+    <string name="secret_password_title">Enter password</string>
+    <string name="secret_pattern_title">Draw pattern</string>
+    <string name="secret_wrong">Wrong, try again</string>
+    <string name="secret_use_password">Use password</string>
+    <string name="templates_secret_set">Secret is set</string>
+    <string name="templates_secret_not_set">No secret set</string>
+    <string name="templates_secret_set_action">Set secret</string>
+    <string name="templates_secret_change">Change secret</string>
+    <string name="templates_secret_clear">Clear secret</string>
+    <string name="templates_pin_length_title">PIN length</string>
+    <string name="templates_pattern_size_title">Pattern grid size</string>
+    <string name="secret_setup_pin">Set PIN</string>
+    <string name="secret_setup_password">Set password</string>
+    <string name="secret_setup_pattern">Set pattern</string>
+    <string name="secret_setup_first">Enter secret</string>
+    <string name="secret_setup_confirm">Confirm secret</string>
+    <string name="secret_setup_mismatch">Secrets do not match</string>
 </resources>
