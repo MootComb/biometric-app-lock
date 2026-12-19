@@ -1,3 +1,4 @@
+
 package eu.hxreborn.biometricapplock.ui.navigation
 
 import androidx.compose.animation.core.animateFloatAsState
@@ -77,6 +78,7 @@ import eu.hxreborn.biometricapplock.ui.screen.ActivitiesScreen
 import eu.hxreborn.biometricapplock.ui.screen.AppDetailScreen
 import eu.hxreborn.biometricapplock.ui.screen.AppListScreen
 import eu.hxreborn.biometricapplock.ui.screen.AppManagementScreen
+import eu.hxreborn.biometricapplock.ui.screen.BackupScreen
 import eu.hxreborn.biometricapplock.ui.screen.ChangelogScreen
 import eu.hxreborn.biometricapplock.ui.screen.DashboardScreen
 import eu.hxreborn.biometricapplock.ui.screen.LicensesScreen
@@ -110,6 +112,9 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object Licenses : Screen
+
+    @Serializable
+    data object Backup : Screen
 
     @Serializable
     data class AppDetail(
@@ -252,6 +257,7 @@ fun MainNavDisplay(
                         framework = framework,
                         rootGranted = rootGranted,
                         onNavigateToAbout = dropUnlessResumed { backStack.add(Screen.About) },
+                        onNavigateToBackup = dropUnlessResumed { backStack.add(Screen.Backup) },
                         onNavigateToAppManagement = dropUnlessResumed { backStack.add(Screen.AppManagement) },
                         onShowUpdateSheet = onShowUpdateSheet,
                         contentPadding = contentPadding,
@@ -293,6 +299,12 @@ fun MainNavDisplay(
                 }
                 entry<Screen.Licenses> {
                     LicensesScreen(
+                        onBack = dropUnlessResumed { backStack.removeLastOrNull() },
+                        contentPadding = contentPadding,
+                    )
+                }
+                entry<Screen.Backup> {
+                    BackupScreen(
                         onBack = dropUnlessResumed { backStack.removeLastOrNull() },
                         contentPadding = contentPadding,
                     )

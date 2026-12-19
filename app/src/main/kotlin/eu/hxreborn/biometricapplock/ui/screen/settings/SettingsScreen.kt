@@ -26,6 +26,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AppBlocking
 import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Casino
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Dialpad
@@ -37,6 +38,7 @@ import androidx.compose.material.icons.outlined.InstallMobile
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.RoundedCorner
+import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.ScreenLockPortrait
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Share
@@ -84,6 +86,7 @@ import eu.hxreborn.biometricapplock.R
 import eu.hxreborn.biometricapplock.prefs.AppPrefs
 import eu.hxreborn.biometricapplock.prefs.BoolPref
 import eu.hxreborn.biometricapplock.prefs.Prefs
+import eu.hxreborn.biometricapplock.prefs.SettingsBackup
 import eu.hxreborn.biometricapplock.prefs.ThemeMode
 import eu.hxreborn.biometricapplock.ui.component.LockSwitch
 import eu.hxreborn.biometricapplock.ui.component.LogActionsSheet
@@ -113,6 +116,7 @@ import java.io.File
 fun SettingsScreen(
     framework: FrameworkInfo?,
     rootGranted: Boolean?,
+    onNavigateToBackup: () -> Unit = {},
     onNavigateToAbout: () -> Unit,
     onNavigateToAppManagement: () -> Unit,
     onShowUpdateSheet: () -> Unit,
@@ -526,11 +530,21 @@ fun SettingsScreen(
                     LockCommandTokenCard(
                         token = prefs.lockCommandToken,
                         onTokenChange = { value ->
-                            app.prefsRepository
-                                .save(Prefs.LOCK_COMMAND_TOKEN, value)
+                            app.prefsRepository.save(Prefs.LOCK_COMMAND_TOKEN, value)
                         },
                     )
                 }
+            }
+
+            item {
+                PreferenceRow(
+                    icon = Icons.Outlined.Save,
+                    title = stringResource(R.string.settings_backup_title),
+                    summary = stringResource(R.string.settings_backup_summary),
+                    position = SectionPosition.Single,
+                    onClick = onNavigateToBackup,
+                    trailing = { Chevron() },
+                )
             }
 
             item { Spacer(Modifier.height(Tokens.SectionHeaderTopPadding)) }
@@ -589,6 +603,20 @@ private fun LockCommandTokenCard(
                 },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
+                leadingIcon = {
+                    IconButton(
+                        onClick = {
+                            val generated = SettingsBackup.randomToken()
+                            draft = generated
+                            onTokenChange(generated)
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Casino,
+                            contentDescription = stringResource(R.string.settings_lock_command_token_generate),
+                        )
+                    }
+                },
                 visualTransformation =
                     if (visible) VisualTransformation.None else PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
