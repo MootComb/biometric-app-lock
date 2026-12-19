@@ -47,6 +47,8 @@ object Prefs {
     val LAST_DISMISSED_AVAILABLE_VERSION = StringPref("last_dismissed_available_version", "")
     val RELEASE_ETAG = StringPref("release_etag", "")
     val CHANGELOG_ETAG = StringPref("changelog_etag", "")
+    val LOCK_COMMAND_ENABLED = BoolPref("lock_command_enabled", false)
+    val LOCK_COMMAND_TOKEN = StringPref("lock_command_token", "")
 
     fun parseLockedPackages(raw: String): Set<String> =
         if (raw.isEmpty()) {
@@ -99,5 +101,7 @@ object Prefs {
             LAST_DISMISSED_AVAILABLE_VERSION,
             RELEASE_ETAG,
             CHANGELOG_ETAG,
+            LOCK_COMMAND_ENABLED,
+            LOCK_COMMAND_TOKEN,
         )
 }

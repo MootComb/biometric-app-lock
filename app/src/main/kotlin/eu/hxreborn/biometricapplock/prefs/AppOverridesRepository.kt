@@ -72,6 +72,8 @@ class AppOverridesRepository(
 
     fun authMethods(pkg: String): Int? = local.getIntOrNull(authMethodsKey(pkg))
 
+    fun current(pkg: String): AppOverrides = currentOverrides(pkg)
+
     fun observe(pkg: String): Flow<AppOverrides> =
         callbackFlow {
             trySend(currentOverrides(pkg))

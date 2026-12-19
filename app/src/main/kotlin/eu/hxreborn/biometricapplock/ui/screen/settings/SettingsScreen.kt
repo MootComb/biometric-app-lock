@@ -9,17 +9,24 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AppBlocking
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Download
@@ -36,12 +43,16 @@ import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.TouchApp
 import androidx.compose.material.icons.outlined.Update
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,9 +68,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import eu.hxreborn.biometricapplock.App
@@ -71,6 +87,7 @@ import eu.hxreborn.biometricapplock.prefs.Prefs
 import eu.hxreborn.biometricapplock.prefs.ThemeMode
 import eu.hxreborn.biometricapplock.ui.component.LockSwitch
 import eu.hxreborn.biometricapplock.ui.component.LogActionsSheet
+import eu.hxreborn.biometricapplock.ui.component.SectionCard
 import eu.hxreborn.biometricapplock.ui.component.SectionPosition
 import eu.hxreborn.biometricapplock.ui.screen.RelockDelayDialog
 import eu.hxreborn.biometricapplock.ui.screen.biometricChoiceLabel
@@ -493,6 +510,29 @@ fun SettingsScreen(
                 )
             }
 
+            item { SettingsSectionHeader(title = stringResource(R.string.settings_lock_command_section)) }
+            item {
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.Bolt,
+                    title = stringResource(R.string.settings_lock_command_enabled_title),
+                    summary = stringResource(R.string.settings_lock_command_enabled_summary),
+                    checked = prefs.lockCommandEnabled,
+                    onCheckedChange = { save(Prefs.LOCK_COMMAND_ENABLED, it) },
+                    position = if (prefs.lockCommandEnabled) SectionPosition.Top else SectionPosition.Single,
+                )
+            }
+            if (prefs.lockCommandEnabled) {
+                item {
+                    LockCommandTokenCard(
+                        token = prefs.lockCommandToken,
+                        onTokenChange = { value ->
+                            app.prefsRepository
+                                .save(Prefs.LOCK_COMMAND_TOKEN, value)
+                        },
+                    )
+                }
+            }
+
             item { Spacer(Modifier.height(Tokens.SectionHeaderTopPadding)) }
             item {
                 PreferenceRow(
@@ -515,3 +555,89 @@ private fun themeModeLabel(mode: ThemeMode): String =
         ThemeMode.LIGHT -> stringResource(R.string.settings_theme_light)
         ThemeMode.DARK -> stringResource(R.string.settings_theme_dark)
     }
+
+@Composable
+private fun LockCommandTokenCard(
+    token: String,
+    onTokenChange: (String) -> Unit,
+) {
+    val context = LocalContext.current
+    val haptics = LocalHapticFeedback.current
+    val clipboard = LocalClipboardManager.current
+    var visible by rememberSaveable { mutableStateOf(false) }
+    var draft by rememberSaveable { mutableStateOf(token) }
+    val tooShort = draft.isNotEmpty() && draft.length < 8
+
+    SectionCard {
+        Column(
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(Tokens.PreferenceRowHorizontalPadding, Tokens.PreferenceRowVerticalPadding),
+        ) {
+            Text(
+                text = stringResource(R.string.settings_lock_command_token_title),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(Tokens.SpacingSm))
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { value ->
+                    draft = value
+                    onTokenChange(value)
+                },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                visualTransformation =
+                    if (visible) VisualTransformation.None else PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+                trailingIcon = {
+                    IconButton(onClick = { visible = !visible }) {
+                        Icon(
+                            imageVector = if (visible) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription =
+                                stringResource(
+                                    if (visible) R.string.settings_lock_command_token_hide else R.string.settings_lock_command_token_show,
+                                ),
+                        )
+                    }
+                },
+                isError = tooShort,
+                supportingText =
+                    if (tooShort) {
+                        {
+                            Text(
+                                text = stringResource(R.string.settings_lock_command_token_too_short),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    } else {
+                        {
+                            Text(
+                                text = stringResource(R.string.settings_lock_command_token_summary),
+                            )
+                        }
+                    },
+            )
+            Spacer(Modifier.height(Tokens.SpacingSm))
+            TextButton(
+                onClick = {
+                    clipboard.setText(AnnotatedString(draft))
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    Toast.makeText(context, R.string.settings_lock_command_token_copied, Toast.LENGTH_SHORT).show()
+                },
+                enabled = draft.isNotEmpty(),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(
+                    imageVector = Icons.Outlined.ContentCopy,
+                    contentDescription = null,
+                    modifier = Modifier.width(Tokens.SettingsIconSize),
+                )
+                Spacer(Modifier.width(Tokens.SpacingSm))
+                Text(stringResource(R.string.settings_lock_command_token_copy))
+            }
+        }
+    }
+}

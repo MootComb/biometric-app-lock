@@ -299,4 +299,14 @@
     <string name="miui_face_success">Done</string>
     <string name="miui_face_failed">Try Again</string>
 
+    <string name="settings_lock_command_section">Lock command</string>
+    <string name="settings_lock_command_enabled_title">Accept lock commands</string>
+    <string name="settings_lock_command_enabled_summary">Allow LOCK and UNLOCK broadcasts</string>
+    <string name="settings_lock_command_token_title">Command token</string>
+    <string name="settings_lock_command_token_summary">Minimum 8 characters. Empty token disables commands.</string>
+    <string name="settings_lock_command_token_show">Show token</string>
+    <string name="settings_lock_command_token_hide">Hide token</string>
+    <string name="settings_lock_command_token_copy">Copy token</string>
+    <string name="settings_lock_command_token_copied">Token copied</string>
+    <string name="settings_lock_command_token_too_short">Token must be at least 8 characters</string>
 </resources>

@@ -29,6 +29,8 @@ data class AppPrefs(
     val requireBiometricUninstall: Boolean,
     val autoCheckUpdate: Boolean,
     val lastDismissedAvailableVersion: String,
+    val lockCommandEnabled: Boolean,
+    val lockCommandToken: String,
 ) {
     companion object {
         val Defaults =
@@ -51,6 +53,8 @@ data class AppPrefs(
                 requireBiometricUninstall = false,
                 autoCheckUpdate = true,
                 lastDismissedAvailableVersion = "",
+                lockCommandEnabled = false,
+                lockCommandToken = "",
             )
     }
 }
@@ -85,6 +89,8 @@ class PrefsRepository(
                             Prefs.LAST_DISMISSED_AVAILABLE_VERSION.read(
                                 local,
                             ),
+                        lockCommandEnabled = Prefs.LOCK_COMMAND_ENABLED.read(local),
+                        lockCommandToken = Prefs.LOCK_COMMAND_TOKEN.read(local),
                     ),
                 )
             }
