@@ -118,6 +118,7 @@ fun SettingsScreen(
     rootGranted: Boolean?,
     onNavigateToBackup: () -> Unit = {},
     onNavigateToAbout: () -> Unit,
+    onNavigateToTemplates: () -> Unit = {},
     onNavigateToAppManagement: () -> Unit,
     onShowUpdateSheet: () -> Unit,
     contentPadding: PaddingValues = PaddingValues(0.dp),

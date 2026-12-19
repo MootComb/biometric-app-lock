@@ -82,6 +82,8 @@ import eu.hxreborn.biometricapplock.ui.screen.BackupScreen
 import eu.hxreborn.biometricapplock.ui.screen.ChangelogScreen
 import eu.hxreborn.biometricapplock.ui.screen.DashboardScreen
 import eu.hxreborn.biometricapplock.ui.screen.LicensesScreen
+import eu.hxreborn.biometricapplock.ui.screen.TemplateEditorScreen
+import eu.hxreborn.biometricapplock.ui.screen.TemplatesScreen
 import eu.hxreborn.biometricapplock.ui.screen.settings.SettingsScreen
 import eu.hxreborn.biometricapplock.ui.theme.Tokens
 import eu.hxreborn.biometricapplock.ui.viewmodel.ScopeViewModel
@@ -115,6 +117,13 @@ sealed interface Screen : NavKey {
 
     @Serializable
     data object Backup : Screen
+
+    data object Templates : Screen
+
+    @Serializable
+    data class TemplateEditor(
+        val templateId: String,
+    ) : Screen
 
     @Serializable
     data class AppDetail(
@@ -258,6 +267,7 @@ fun MainNavDisplay(
                         rootGranted = rootGranted,
                         onNavigateToAbout = dropUnlessResumed { backStack.add(Screen.About) },
                         onNavigateToBackup = dropUnlessResumed { backStack.add(Screen.Backup) },
+                        onNavigateToTemplates = dropUnlessResumed { backStack.add(Screen.Templates) },
                         onNavigateToAppManagement = dropUnlessResumed { backStack.add(Screen.AppManagement) },
                         onShowUpdateSheet = onShowUpdateSheet,
                         contentPadding = contentPadding,
@@ -305,6 +315,20 @@ fun MainNavDisplay(
                 }
                 entry<Screen.Backup> {
                     BackupScreen(
+                        onBack = dropUnlessResumed { backStack.removeLastOrNull() },
+                        contentPadding = contentPadding,
+                    )
+                }
+                entry<Screen.Templates> {
+                    TemplatesScreen(
+                        onBack = dropUnlessResumed { backStack.removeLastOrNull() },
+                        onEdit = { id -> backStack.add(Screen.TemplateEditor(id)) },
+                        contentPadding = contentPadding,
+                    )
+                }
+                entry<Screen.TemplateEditor> { screen ->
+                    TemplateEditorScreen(
+                        templateId = screen.templateId,
                         onBack = dropUnlessResumed { backStack.removeLastOrNull() },
                         contentPadding = contentPadding,
                     )

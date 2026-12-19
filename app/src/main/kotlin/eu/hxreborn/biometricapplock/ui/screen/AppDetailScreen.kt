@@ -7,6 +7,7 @@ import android.content.Context
 import android.content.pm.LauncherApps
 import android.hardware.biometrics.BiometricManager
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -36,6 +38,7 @@ import androidx.compose.material3.MediumFlexibleTopAppBar
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -116,7 +119,13 @@ fun AppDetailScreen(
 
     val overrides by app.appOverridesRepository.observe(packageKey).collectAsStateWithLifecycle(initialValue = AppOverrides(null, null))
 
-    val hasOverrides = overrides.relockDelaySeconds != null || overrides.blockScreenshots != null
+    val hasOverrides =
+        overrides.relockDelaySeconds != null ||
+            overrides.blockScreenshots != null ||
+            overrides.templateId != null
+    val templates by app.templateRepository.templates.collectAsStateWithLifecycle()
+    val defaultTemplateId by app.templateRepository.defaultId.collectAsStateWithLifecycle()
+    var showTemplateDialog by rememberSaveable { mutableStateOf(false) }
 
     val bm = remember { context.getSystemService(BiometricManager::class.java) }
     val defaultMethods = remember { normalizeMethods(app.prefsRepository.read(Prefs.UNLOCK_METHODS)) }
@@ -125,6 +134,43 @@ fun AppDetailScreen(
     val credentialToggleable = credentialAvailable && methods and METHOD_BIOMETRIC != 0
 
     var showRelockDialog by rememberSaveable { mutableStateOf(false) }
+
+    if (showTemplateDialog) {
+        val defaultName =
+            templates.firstOrNull { it.id == defaultTemplateId }?.name
+                ?: stringResource(R.string.app_detail_template_default)
+        AlertDialog(
+            onDismissRequest = { showTemplateDialog = false },
+            title = { Text(stringResource(R.string.app_detail_template_dialog_title)) },
+            text = {
+                Column {
+                    TemplateChoiceRow(
+                        name = defaultName,
+                        selected = overrides.templateId == null,
+                        onClick = {
+                            app.appOverridesRepository.setTemplateId(packageKey, null)
+                            showTemplateDialog = false
+                        },
+                    )
+                    templates.forEach { template ->
+                        TemplateChoiceRow(
+                            name = template.name,
+                            selected = overrides.templateId == template.id,
+                            onClick = {
+                                app.appOverridesRepository.setTemplateId(packageKey, template.id)
+                                showTemplateDialog = false
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showTemplateDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
+    }
 
     if (showRelockDialog) {
         RelockDelayDialog(
@@ -249,6 +295,18 @@ fun AppDetailScreen(
             }
 
             item {
+                val templateName =
+                    overrides.templateId?.let { id -> templates.firstOrNull { it.id == id }?.name }
+                PreferenceRow(
+                    icon = Icons.Outlined.Tune,
+                    title = stringResource(R.string.app_detail_template_title),
+                    summary = templateName ?: stringResource(R.string.app_detail_template_default),
+                    position = SectionPosition.Middle,
+                    onClick = { showTemplateDialog = true },
+                )
+            }
+
+            item {
                 PreferenceRow(
                     icon = Icons.Outlined.Apps,
                     title = stringResource(R.string.app_detail_activities_section),
@@ -351,6 +409,35 @@ private fun DetailAppIcon(
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 CircularWavyProgressIndicator(modifier = Modifier.size(Tokens.LoadingIndicatorSize))
             }
+        }
+    }
+}
+
+@Composable
+private fun TemplateChoiceRow(
+    name: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+                .padding(vertical = Tokens.SpacingSm),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = name,
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        if (selected) {
+            Text(
+                text = stringResource(R.string.app_detail_template_selected),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
     }
 }

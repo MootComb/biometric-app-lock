@@ -171,11 +171,20 @@ class AppOverridesRepository(
         local.edit { putString(key, serializeRecents(updated)) }
     }
 
+    fun setTemplateId(
+        pkg: String,
+        id: String?,
+    ) {
+        val key = templateIdKey(pkg)
+        editLocalAndRemote { if (id == null) remove(key) else putString(key, id) }
+    }
+
     fun reset(pkg: String) =
         editLocalAndRemote {
             remove(relockKey(pkg))
             remove(blockScreenshotsKey(pkg))
             remove(authMethodsKey(pkg))
+            remove(templateIdKey(pkg))
         }
 
     fun prune(installedPackageKeys: Set<String>) {
