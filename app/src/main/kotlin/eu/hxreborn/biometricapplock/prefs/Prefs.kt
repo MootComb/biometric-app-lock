@@ -49,6 +49,8 @@ object Prefs {
     val CHANGELOG_ETAG = StringPref("changelog_etag", "")
     val LOCK_COMMAND_ENABLED = BoolPref("lock_command_enabled", false)
     val LOCK_COMMAND_TOKEN = StringPref("lock_command_token", "")
+    val TEMPLATES = StringPref("templates", "[]")
+    val DEFAULT_TEMPLATE_ID = StringPref("default_template_id", "")
 
     fun parseLockedPackages(raw: String): Set<String> =
         if (raw.isEmpty()) {
@@ -103,5 +105,7 @@ object Prefs {
             CHANGELOG_ETAG,
             LOCK_COMMAND_ENABLED,
             LOCK_COMMAND_TOKEN,
+            TEMPLATES,
+            DEFAULT_TEMPLATE_ID,
         )
 }

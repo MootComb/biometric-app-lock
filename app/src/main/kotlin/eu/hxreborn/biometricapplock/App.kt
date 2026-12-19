@@ -9,6 +9,7 @@ import eu.hxreborn.biometricapplock.prefs.AppOverridesRepository
 import eu.hxreborn.biometricapplock.prefs.Migration
 import eu.hxreborn.biometricapplock.prefs.Prefs
 import eu.hxreborn.biometricapplock.prefs.PrefsRepository
+import eu.hxreborn.biometricapplock.prefs.TemplateRepository
 import eu.hxreborn.biometricapplock.receiver.ACTION_CONFIG_SYNC
 import eu.hxreborn.biometricapplock.receiver.CONFIG_SYNC_PERMISSION
 import eu.hxreborn.biometricapplock.receiver.EXTRA_CONFIG
@@ -34,6 +35,9 @@ class App :
     lateinit var appOverridesRepository: AppOverridesRepository
         private set
 
+    lateinit var templateRepository: TemplateRepository
+        private set
+
     private val listeners = CopyOnWriteArrayList<XposedServiceHelper.OnServiceListener>()
 
     override fun onCreate() {
@@ -49,6 +53,7 @@ class App :
             AppOverridesRepository(localPrefs) {
                 runCatching { mService?.getRemotePreferences(Prefs.GROUP) }.getOrNull()
             }
+        templateRepository = TemplateRepository(localPrefs)
         localPrefs.registerOnSharedPreferenceChangeListener(configPushListener)
         XposedServiceHelper.registerListener(this)
         if (BuildConfig.DEBUG) raiseLogBuffers()

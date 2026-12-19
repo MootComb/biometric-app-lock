@@ -5,9 +5,12 @@ import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.SystemClock
 import eu.hxreborn.biometricapplock.BiometricAuthActivity
+import eu.hxreborn.biometricapplock.prefs.LockBehavior
 import eu.hxreborn.biometricapplock.prefs.Prefs
+import eu.hxreborn.biometricapplock.prefs.Template
 import eu.hxreborn.biometricapplock.util.Logger
 import java.util.concurrent.ConcurrentHashMap
 
@@ -50,6 +53,8 @@ internal fun isUnlocked(
     userId: Int,
 ): Boolean {
     val key = packageKey(pkg, userId)
+    val template = templateFor(pkg, userId)
+    if (template.wifiSsids.isNotEmpty() && currentWifiSsid() in template.wifiSsids) return true
     val ts = unlockedMap[key] ?: return false
     val delay = getEffectiveRelockDelay(pkg, userId)
     if (delay == RELOCK_DELAY_NEVER) return true
@@ -129,9 +134,31 @@ internal fun addUnlocked(
     pkg: String,
     userId: Int,
 ) {
-    val key = packageKey(pkg, userId)
-    unlockedMap[key] = SystemClock.elapsedRealtime()
-    awaitingForeground += key
+    val template = templateFor(pkg, userId)
+    val now = SystemClock.elapsedRealtime()
+    val keys =
+        when (template.lockBehavior) {
+            LockBehavior.ONLY_THIS -> {
+                listOf(packageKey(pkg, userId))
+            }
+
+            LockBehavior.SAME_TEMPLATE -> {
+                val sameTemplate = templatesById[template.id] ?: template
+                lockedPackages.filter { key ->
+                    val p = key.substringBeforeLast(':')
+                    val u = key.substringAfterLast(':').toIntOrNull() ?: 0
+                    templateFor(p, u).id == sameTemplate.id
+                }
+            }
+
+            LockBehavior.ALL -> {
+                lockedPackages.toList()
+            }
+        }
+    keys.forEach { key ->
+        unlockedMap[key] = now
+        awaitingForeground += key
+    }
     refreshSecureSurfaces()
 }
 
@@ -286,15 +313,37 @@ private val appListedActivities = ConcurrentHashMap<String, Set<String>>()
 
 private val appLockListedOnly = ConcurrentHashMap.newKeySet<String>()
 
+private val appTemplateIds = ConcurrentHashMap<String, String>()
+
+private val templatesById = ConcurrentHashMap<String, Template>()
+
+@Volatile
+private var defaultTemplateId: String = ""
+
+private fun templateFor(
+    pkg: String,
+    userId: Int,
+): Template {
+    val key = packageKey(pkg, userId)
+    val id = appTemplateIds[key] ?: defaultTemplateId
+    return templatesById[id]
+        ?: templatesById.values.firstOrNull()
+        ?: Template()
+}
+
 internal fun getEffectiveRelockDelay(
     pkg: String,
     userId: Int,
-): Int = appRelockOverrides[packageKey(pkg, userId)] ?: globalRelockDelaySeconds
+): Int =
+    appRelockOverrides[packageKey(pkg, userId)]
+        ?: templateFor(pkg, userId).relockDelaySeconds
 
 internal fun shouldBlockScreenshots(
     pkg: String,
     userId: Int,
-): Boolean = appBlockScreenshotsOverrides[packageKey(pkg, userId)] ?: globalBlockScreenshots
+): Boolean =
+    appBlockScreenshotsOverrides[packageKey(pkg, userId)]
+        ?: templateFor(pkg, userId).blockScreenshots
 
 internal fun shouldHideNotificationContent(): Boolean = globalHideNotificationContent
 
@@ -324,6 +373,26 @@ internal fun isActivityExempt(
 }
 
 internal fun shouldRelockOnScreenOff(): Boolean = globalRelockOnScreenOff
+
+@Volatile
+private var wifiSsidCheckedAt = 0L
+
+@Volatile
+private var wifiSsidCached: String = ""
+
+private fun currentWifiSsid(): String {
+    val now = SystemClock.elapsedRealtime()
+    if (now - wifiSsidCheckedAt < 5000L) return wifiSsidCached
+    val ctx = systemContext()
+    val ssid =
+        runCatching {
+            val wm = ctx?.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+            wm?.connectionInfo?.ssid?.trim('"') ?: ""
+        }.getOrDefault("")
+    wifiSsidCached = ssid
+    wifiSsidCheckedAt = now
+    return ssid
+}
 
 internal fun shouldRelockOnTaskRemoved(): Boolean = globalRelockOnTaskRemoved
 
@@ -437,6 +506,8 @@ internal fun loadHookPrefs(prefs: SharedPreferences) {
     appBlockScreenshotsOverrides.clear()
     appListedActivities.clear()
     appLockListedOnly.clear()
+    appTemplateIds.clear()
+    templatesById.clear()
     prefs.all.keys.forEach { key ->
         if (!key.startsWith("app_override:")) return@forEach
         when {
@@ -466,8 +537,20 @@ internal fun loadHookPrefs(prefs: SharedPreferences) {
                     key.removePrefix("app_override:").removeSuffix(":lock_listed_activities")
                 if (prefs.getBoolean(key, false)) appLockListedOnly += pkgKey
             }
+
+            key.endsWith(":template_id") -> {
+                val pkgKey = key.removePrefix("app_override:").removeSuffix(":template_id")
+                val value = prefs.getString(key, null)
+                if (!value.isNullOrEmpty()) {
+                    appTemplateIds[pkgKey] = value
+                }
+            }
         }
     }
+    defaultTemplateId = Prefs.DEFAULT_TEMPLATE_ID.read(prefs)
+    Template
+        .listFromJson(Prefs.TEMPLATES.read(prefs))
+        .forEach { templatesById[it.id] = it }
     val systemHandlers = resolveSystemActionHandlers()
     Logger.debug {
         "prefs loaded relockDelay=$globalRelockDelaySeconds " +

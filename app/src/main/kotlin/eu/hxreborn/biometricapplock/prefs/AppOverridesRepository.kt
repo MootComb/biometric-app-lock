@@ -12,6 +12,7 @@ data class AppOverrides(
     val listedActivities: Set<String> = emptySet(),
     val lockListedActivities: Boolean = false,
     val authMethods: Int? = null,
+    val templateId: String? = null,
 )
 
 data class RecentActivity(
@@ -57,6 +58,8 @@ class AppOverridesRepository(
 
     private fun authMethodsKey(pkg: String) = "app_override:$pkg:auth_methods"
 
+    private fun templateIdKey(pkg: String) = "app_override:$pkg:template_id"
+
     private fun recentsKey(pkg: String) = "recents:$pkg"
 
     private fun prefix(pkg: String) = "app_override:$pkg:"
@@ -68,9 +71,13 @@ class AppOverridesRepository(
             listedActivities = parseActivities(local.getString(listedActivitiesKey(pkg), null)),
             lockListedActivities = local.getBoolean(lockListedActivitiesKey(pkg), false),
             authMethods = local.getIntOrNull(authMethodsKey(pkg)),
+            templateId = local.getString(templateIdKey(pkg), null)?.takeIf { it.isNotEmpty() },
         )
 
     fun authMethods(pkg: String): Int? = local.getIntOrNull(authMethodsKey(pkg))
+
+    fun templateId(pkg: String): String? =
+        local.getString(templateIdKey(pkg), null)?.takeIf { it.isNotEmpty() }
 
     fun current(pkg: String): AppOverrides = currentOverrides(pkg)
 
