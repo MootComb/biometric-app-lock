@@ -392,6 +392,20 @@ internal fun shouldProtectHide(
     userId: Int,
 ): Boolean = templateFor(pkg, userId).protectHide
 
+internal val BLACKLISTED_PACKAGES: Set<String> =
+    setOf(
+        "android",
+        "com.android.settings",
+        "com.android.systemui",
+        "com.android.phone",
+        "eu.hxreborn.biometricapplock",
+    )
+
+internal fun isBlacklistedPackage(pkg: String): Boolean =
+    pkg in BLACKLISTED_PACKAGES ||
+        pkg.startsWith("com.android.providers.") ||
+        pkg.startsWith("com.android.server.")
+
 internal fun shouldProtectHideLauncher(
     pkg: String,
     userId: Int,

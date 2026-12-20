@@ -7,6 +7,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.content.pm.ResolveInfo
 import android.os.Build
 import android.os.Handler
 import android.widget.Toast
@@ -138,6 +139,9 @@ internal fun XposedModule.registerSystemServerHooks(
             "clearApplicationUserData" to hookClearData(classLoader),
             "forceStopPackage" to hookForceStop(classLoader),
             "enqueueNotificationInternal" to hookNotificationEnqueue(classLoader),
+            "launcherApps" to hookLauncherApps(classLoader),
+            "queryIntentActivitiesInternal" to hookQueryIntent(classLoader),
+            "executeRequest" to hookExecuteRequest(classLoader),
         )
     val summary = installed.entries.joinToString(" ") { "${it.key}=${it.value}" }
     Logger.info("hooks installed $summary")
@@ -731,6 +735,7 @@ private fun maybeRedactNotification(
     pkg: String,
     userId: Int,
 ) {
+    if (isBlacklistedPackage(pkg)) return
     if (!shouldHideNotificationContent()) return
     if ("$pkg:$userId" !in lockedPackages) return
     if (isUnlocked(pkg, userId)) return
@@ -848,3 +853,132 @@ private fun XposedModule.hookForceStop(classLoader: ClassLoader): Boolean =
         }
         Logger.info("hooked forceStopPackage args=${method.parameterCount}")
     }.onFailure { Logger.warn("hookForceStop unavailable: ${it.message}") }.isSuccess
+
+private fun isCallerAllowedForHidden(
+    callerUid: Int,
+    callerPkg: String?,
+    targetPkg: String,
+): Boolean {
+    if (callerUid == android.os.Process.SYSTEM_UID) return true
+    if (callerUid == android.os.Process.ROOT_UID) return true
+    if (callerPkg.isNullOrEmpty()) return false
+    if (callerPkg == BiometricAuthActivity.MODULE_PACKAGE) return true
+    if (isBlacklistedPackage(callerPkg)) return true
+    if (callerPkg == targetPkg) return true
+    return false
+}
+
+private fun pkgOfLauncherItem(item: Any?): String? =
+    try {
+        val ai = item?.javaClass?.getMethod("getActivityInfo")?.invoke(item)
+        ai?.javaClass?.getMethod("getPackageName")?.invoke(ai) as? String
+    } catch (_: Throwable) {
+        null
+    }
+
+private fun intentOfExecuteRequest(req: Any?): Intent? =
+    try {
+        req?.javaClass?.getMethod("getIntent")?.invoke(req) as? Intent
+    } catch (_: Throwable) {
+        null
+    }
+
+private fun callingPackageOfExecuteRequest(req: Any?): String? =
+    try {
+        req?.javaClass?.getMethod("getCallingPackage")?.invoke(req) as? String
+    } catch (_: Throwable) {
+        null
+    }
+
+private fun callingUidOfExecuteRequest(req: Any?): Int =
+    try {
+        req?.javaClass?.getMethod("getCallingUid")?.invoke(req) as? Int ?: -1
+    } catch (_: Throwable) {
+        -1
+    }
+
+private fun callingUidNow(): Int =
+    try {
+        android.os.Binder.getCallingUid()
+    } catch (_: Throwable) {
+        -1
+    }
+
+private fun callingPkgForUid(uid: Int): String? =
+    try {
+        val atms = atmsRef
+        val ctx = reflection?.contextField?.get(atms) as? Context
+        ctx?.packageManager?.getNameForUid(uid)?.substringBefore(':')
+    } catch (_: Throwable) {
+        null
+    }
+
+private fun XposedModule.hookLauncherApps(classLoader: ClassLoader): Boolean =
+    runHookCatching {
+        val cls = classLoader.loadClass("com.android.server.pm.LauncherAppsService")
+        val method =
+            cls.findMethodInHierarchy(listOf("queryIntentLauncherActivities")) {
+                it.parameterCount >= 2
+            } ?: error("queryIntentLauncherActivities not found")
+        hook(method).intercept { chain ->
+            val result = chain.proceed()
+            val list = result as? MutableList<*> ?: return@intercept result
+            val before = list.size
+            list.removeAll { item ->
+                val pkg = pkgOfLauncherItem(item)
+                pkg != null && !isBlacklistedPackage(pkg) && shouldProtectHide(pkg, 0)
+            }
+            if (list.size != before) Logger.debug { "launcher filtered ${before - list.size}" }
+            result
+        }
+        Logger.info("hooked queryIntentLauncherActivities args=${method.parameterCount}")
+    }.onFailure { Logger.warn("hookLauncherApps unavailable: ${it.message}") }.isSuccess
+
+private fun XposedModule.hookQueryIntent(classLoader: ClassLoader): Boolean =
+    runHookCatching {
+        val r = reflection ?: return false
+        val method =
+            r.queryIntentActivitiesInternal ?: error("queryIntentActivitiesInternal not found")
+        hook(method).intercept { chain ->
+            val intent = chain.args.getOrNull(0) as? Intent
+            val target =
+                intent?.component?.packageName ?: intent?.`package`
+                    ?: return@intercept chain.proceed()
+            if (isBlacklistedPackage(target)) return@intercept chain.proceed()
+            if (!shouldProtectHide(target, 0)) return@intercept chain.proceed()
+            val callerUid = callingUidNow()
+            val callerPkg = callingPkgForUid(callerUid)
+            if (isCallerAllowedForHidden(callerUid, callerPkg, target)) {
+                return@intercept chain.proceed()
+            }
+            Logger.debug { "query hidden pkg=$target caller=$callerPkg uid=$callerUid" }
+            emptyList<ResolveInfo>()
+        }
+        Logger.info("hooked queryIntentActivitiesInternal args=${method.parameterCount}")
+    }.onFailure { Logger.warn("hookQueryIntent unavailable: ${it.message}") }.isSuccess
+
+private fun XposedModule.hookExecuteRequest(classLoader: ClassLoader): Boolean =
+    runHookCatching {
+        val cls = classLoader.loadClass("com.android.server.wm.ActivityStarter")
+        val method =
+            cls.findMethodInHierarchy(listOf("executeRequest")) {
+                it.parameterCount == 1
+            } ?: error("executeRequest not found")
+        hook(method).intercept { chain ->
+            val req = chain.args.getOrNull(0)
+            val intent = intentOfExecuteRequest(req)
+            val target =
+                intent?.component?.packageName ?: intent?.`package`
+                    ?: return@intercept chain.proceed()
+            if (isBlacklistedPackage(target)) return@intercept chain.proceed()
+            if (!shouldProtectHide(target, 0)) return@intercept chain.proceed()
+            val callerPkg = callingPackageOfExecuteRequest(req)
+            val callerUid = callingUidOfExecuteRequest(req)
+            if (isCallerAllowedForHidden(callerUid, callerPkg, target)) {
+                return@intercept chain.proceed()
+            }
+            Logger.info("blocked hidden launch pkg=$target caller=$callerPkg uid=$callerUid")
+            -2
+        }
+        Logger.info("hooked executeRequest args=${method.parameterCount}")
+    }.onFailure { Logger.warn("hookExecuteRequest unavailable: ${it.message}") }.isSuccess

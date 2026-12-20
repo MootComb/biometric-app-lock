@@ -125,6 +125,33 @@ internal class SystemServerReflection(
     private val taskInfoClass = cl.loadClass("android.app.TaskInfo")
     val taskInfoUserIdField: Field = taskInfoClass.requiredField("userId")
 
+    private val packageManagerServiceClass =
+        cl.anyClassFromNames(
+            "com.android.server.pm.PackageManagerService",
+            "com.android.server.pm.PackageManagerService\$LocalService",
+        )
+
+    val setApplicationHiddenSettingAsUser: Method? =
+        packageManagerServiceClass.findMethodInHierarchy(
+            listOf("setApplicationHiddenSettingAsUser"),
+        )
+
+    val setApplicationEnabledSetting: Method? =
+        packageManagerServiceClass.findMethodInHierarchy(
+            listOf("setApplicationEnabledSetting"),
+        )
+
+    val queryIntentActivitiesInternal: Method? =
+        runCatching {
+            val ce =
+                cl.anyClassFromNames(
+                    "com.android.server.pm.ComputerEngine",
+                    "com.android.server.pm.PackageManagerService\$ComputerEngine",
+                    "com.android.server.pm.PackageManagerService",
+                )
+            ce.findMethodInHierarchy(listOf("queryIntentActivitiesInternal"))
+        }.getOrNull()
+
     val taskLookup: TaskLookup? =
         runCatching { TaskLookup(cl) }
             .onFailure { Logger.warn("task lookup init failed: ${it.message}") }
