@@ -1,10 +1,14 @@
+
 package eu.hxreborn.biometricapplock.hook
 
 import android.content.Context
 import android.content.Intent
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.net.Uri
+import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.SystemClock
 import eu.hxreborn.biometricapplock.BiometricAuthActivity
@@ -433,8 +437,17 @@ private fun currentWifiSsid(): String {
     val ctx = systemContext()
     val ssid =
         runCatching {
-            val wm = ctx?.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-            wm?.connectionInfo?.ssid?.trim('"') ?: ""
+            val cm = ctx?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+            val caps = cm?.getNetworkCapabilities(cm.activeNetwork)
+            val wifiInfo = caps?.transportInfo as? WifiInfo
+            if (wifiInfo != null) {
+                wifiInfo.ssid?.trim('"') ?: ""
+            } else {
+                @Suppress("DEPRECATION")
+                val wm = ctx?.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+                @Suppress("DEPRECATION")
+                wm?.connectionInfo?.ssid?.trim('"') ?: ""
+            }
         }.getOrDefault("")
     wifiSsidCached = ssid
     wifiSsidCheckedAt = now

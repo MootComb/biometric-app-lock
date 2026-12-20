@@ -681,8 +681,6 @@ private val STYLE_EXTRAS =
         Notification.EXTRA_CONVERSATION_TITLE,
         Notification.EXTRA_PICTURE,
         Notification.EXTRA_PICTURE_ICON,
-        Notification.EXTRA_LARGE_ICON,
-        Notification.EXTRA_LARGE_ICON_BIG,
         Notification.EXTRA_PEOPLE_LIST,
     )
 
@@ -924,13 +922,17 @@ private fun XposedModule.hookLauncherApps(classLoader: ClassLoader): Boolean =
             val result = chain.proceed()
             val list = result as? MutableList<*> ?: return@intercept result
             val before = list.size
-            list.removeAll { item ->
-                val pkg = pkgOfLauncherItem(item)
-                pkg != null && !isBlacklistedPackage(pkg) &&
-                    (shouldProtectHide(pkg, 0) || shouldProtectHideLauncher(pkg, 0))
+            val userId = android.os.Binder.getCallingUid() / UID_PER_USER_RANGE
+            val filtered =
+                list.filterNot { item ->
+                    val pkg = pkgOfLauncherItem(item)
+                    pkg != null && !isBlacklistedPackage(pkg) &&
+                        (shouldProtectHide(pkg, userId) || shouldProtectHideLauncher(pkg, userId))
+                }
+            if (filtered.size != before) {
+                Logger.debug { "launcher filtered ${before - filtered.size}" }
             }
-            if (list.size != before) Logger.debug { "launcher filtered ${before - list.size}" }
-            result
+            filtered
         }
         Logger.info("hooked queryIntentLauncherActivities args=${method.parameterCount}")
     }.onFailure { Logger.warn("hookLauncherApps unavailable: ${it.message}") }.isSuccess
@@ -946,9 +948,10 @@ private fun XposedModule.hookQueryIntent(classLoader: ClassLoader): Boolean =
                 intent?.component?.packageName ?: intent?.`package`
                     ?: return@intercept chain.proceed()
             if (isBlacklistedPackage(target)) return@intercept chain.proceed()
-            if (!shouldProtectHide(target, 0)) return@intercept chain.proceed()
             val callerUid = callingUidNow()
             val callerPkg = callingPkgForUid(callerUid)
+            val userId = callerUid / UID_PER_USER_RANGE
+            if (!shouldProtectHide(target, userId)) return@intercept chain.proceed()
             if (isCallerAllowedForHidden(callerUid, callerPkg, target)) {
                 return@intercept chain.proceed()
             }
@@ -972,9 +975,11 @@ private fun XposedModule.hookExecuteRequest(classLoader: ClassLoader): Boolean =
                 intent?.component?.packageName ?: intent?.`package`
                     ?: return@intercept chain.proceed()
             if (isBlacklistedPackage(target)) return@intercept chain.proceed()
-            if (!shouldProtectHide(target, 0)) return@intercept chain.proceed()
             val callerPkg = callingPackageOfExecuteRequest(req)
             val callerUid = callingUidOfExecuteRequest(req)
+            if (callerUid < 0 && callerPkg == null) return@intercept chain.proceed()
+            val userId = callerUid / UID_PER_USER_RANGE
+            if (!shouldProtectHide(target, userId)) return@intercept chain.proceed()
             if (isCallerAllowedForHidden(callerUid, callerPkg, target)) {
                 return@intercept chain.proceed()
             }

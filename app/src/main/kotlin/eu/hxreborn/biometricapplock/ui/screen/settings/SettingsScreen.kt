@@ -571,6 +571,7 @@ private fun themeModeLabel(mode: ThemeMode): String =
         ThemeMode.DARK -> stringResource(R.string.settings_theme_dark)
     }
 
+@Suppress("DEPRECATION")
 @Composable
 private fun LockCommandTokenCard(
     token: String,
