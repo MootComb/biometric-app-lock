@@ -1,3 +1,4 @@
+
 package eu.hxreborn.biometricapplock.ui.screen
 
 import android.content.Intent
@@ -29,6 +30,7 @@ import eu.hxreborn.biometricapplock.App
 import eu.hxreborn.biometricapplock.R
 import eu.hxreborn.biometricapplock.prefs.AppPrefs
 import eu.hxreborn.biometricapplock.ui.component.BiometricHardwareSection
+import eu.hxreborn.biometricapplock.ui.component.HiddenAppsSection
 import eu.hxreborn.biometricapplock.ui.component.HomeStatus
 import eu.hxreborn.biometricapplock.ui.component.LockedAppsSection
 import eu.hxreborn.biometricapplock.ui.component.StatusCard
@@ -56,6 +58,21 @@ fun DashboardScreen(
     val lockedApps =
         remember(scope, installedPackageKeys) {
             scope.filterTo(linkedSetOf()) { it in installedPackageKeys }
+        }
+    val templates by app.templateRepository.templates.collectAsStateWithLifecycle()
+    val defaultTemplateId by app.templateRepository.defaultId.collectAsStateWithLifecycle()
+    val hiddenApps =
+        remember(lockedApps, templates, defaultTemplateId) {
+            val defaultTemplate =
+                templates.firstOrNull { it.id == defaultTemplateId }
+                    ?: templates.firstOrNull()
+            lockedApps.filterTo(linkedSetOf()) { key ->
+                val id = app.appOverridesRepository.templateId(key)
+                val template =
+                    id?.let { t -> templates.firstOrNull { it.id == t } }
+                        ?: defaultTemplate
+                template?.protectHide == true
+            }
         }
     LifecycleResumeEffect(viewModel) {
         viewModel.refreshFrameworkScope()
@@ -107,6 +124,15 @@ fun DashboardScreen(
                         context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
                     },
                 )
+            }
+            if (hiddenApps.isNotEmpty()) {
+                item {
+                    HiddenAppsSection(
+                        scope = hiddenApps,
+                        onNavigateToApps = onNavigateToApps,
+                        onNavigateToAppDetail = onNavigateToAppDetail,
+                    )
+                }
             }
             if (lockedApps.isNotEmpty()) {
                 item {

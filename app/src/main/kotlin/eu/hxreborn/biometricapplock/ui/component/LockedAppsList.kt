@@ -189,3 +189,23 @@ private fun OverflowChip(
         )
     }
 }
+
+@Composable
+fun HiddenAppsSection(
+    scope: Set<String>,
+    onNavigateToApps: () -> Unit,
+    onNavigateToAppDetail: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    SettingsSectionHeader(
+        title = stringResource(R.string.dashboard_hidden_apps_title),
+        modifier = modifier,
+    )
+    SectionCard {
+        FilledContent(
+            scope = scope,
+            onAllClick = onNavigateToApps,
+            onAppClick = onNavigateToAppDetail,
+        )
+    }
+}

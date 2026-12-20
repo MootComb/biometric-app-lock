@@ -380,4 +380,10 @@
     <string name="templates_protect_clear_data_summary">Block clearing app data</string>
     <string name="templates_protect_force_stop">Protect from force-stop</string>
     <string name="templates_protect_force_stop_summary">Block force-stop attempts</string>
+    <string name="templates_protect_hide">Hide app</string>
+    <string name="templates_protect_hide_summary">Hide from launcher, query and launch</string>
+    <string name="templates_protect_hide_launcher">Hide from launcher</string>
+    <string name="templates_protect_hide_launcher_summary">Remove the launcher icon only</string>
+    <string name="dashboard_hidden_apps_title">Hidden apps</string>
+    <string name="dashboard_hidden_apps_more">More</string>
 </resources>

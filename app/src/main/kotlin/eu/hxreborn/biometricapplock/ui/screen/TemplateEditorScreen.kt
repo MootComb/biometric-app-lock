@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.Wifi
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -241,6 +242,26 @@ fun TemplateEditorScreen(
                     summary = stringResource(R.string.templates_protect_force_stop_summary),
                     checked = template.protectForceStop,
                     onCheckedChange = { update(template.copy(protectForceStop = it)) },
+                    position = SectionPosition.Middle,
+                )
+            }
+            item {
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.VisibilityOff,
+                    title = stringResource(R.string.templates_protect_hide),
+                    summary = stringResource(R.string.templates_protect_hide_summary),
+                    checked = template.protectHide,
+                    onCheckedChange = { update(template.copy(protectHide = it)) },
+                    position = SectionPosition.Middle,
+                )
+            }
+            item {
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.VisibilityOff,
+                    title = stringResource(R.string.templates_protect_hide_launcher),
+                    summary = stringResource(R.string.templates_protect_hide_launcher_summary),
+                    checked = template.protectHideLauncher,
+                    onCheckedChange = { update(template.copy(protectHideLauncher = it)) },
                     position = SectionPosition.Bottom,
                 )
             }
