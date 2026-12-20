@@ -313,6 +313,10 @@ private val appListedActivities = ConcurrentHashMap<String, Set<String>>()
 
 private val appLockListedOnly = ConcurrentHashMap.newKeySet<String>()
 
+private val appProtectHideOverrides = ConcurrentHashMap<String, Boolean>()
+
+private val appProtectHideLauncherOverrides = ConcurrentHashMap<String, Boolean>()
+
 private val appTemplateIds = ConcurrentHashMap<String, String>()
 
 private val templatesById = ConcurrentHashMap<String, Template>()
@@ -390,7 +394,9 @@ internal fun shouldProtectForceStop(
 internal fun shouldProtectHide(
     pkg: String,
     userId: Int,
-): Boolean = templateFor(pkg, userId).protectHide
+): Boolean =
+    appProtectHideOverrides[packageKey(pkg, userId)]
+        ?: templateFor(pkg, userId).protectHide
 
 internal val BLACKLISTED_PACKAGES: Set<String> =
     setOf(
@@ -409,7 +415,9 @@ internal fun isBlacklistedPackage(pkg: String): Boolean =
 internal fun shouldProtectHideLauncher(
     pkg: String,
     userId: Int,
-): Boolean = templateFor(pkg, userId).protectHideLauncher
+): Boolean =
+    appProtectHideLauncherOverrides[packageKey(pkg, userId)]
+        ?: templateFor(pkg, userId).protectHideLauncher
 
 internal fun shouldRelockOnScreenOff(): Boolean = globalRelockOnScreenOff
 
@@ -546,6 +554,8 @@ internal fun loadHookPrefs(prefs: SharedPreferences) {
     appListedActivities.clear()
     appLockListedOnly.clear()
     appTemplateIds.clear()
+    appProtectHideOverrides.clear()
+    appProtectHideLauncherOverrides.clear()
     templatesById.clear()
     prefs.all.keys.forEach { key ->
         if (!key.startsWith("app_override:")) return@forEach
@@ -583,6 +593,17 @@ internal fun loadHookPrefs(prefs: SharedPreferences) {
                 if (!value.isNullOrEmpty()) {
                     appTemplateIds[pkgKey] = value
                 }
+            }
+
+            key.endsWith(":protect_hide") -> {
+                val pkgKey = key.removePrefix("app_override:").removeSuffix(":protect_hide")
+                appProtectHideOverrides[pkgKey] = prefs.getBoolean(key, false)
+            }
+
+            key.endsWith(":protect_hide_launcher") -> {
+                val pkgKey =
+                    key.removePrefix("app_override:").removeSuffix(":protect_hide_launcher")
+                appProtectHideLauncherOverrides[pkgKey] = prefs.getBoolean(key, false)
             }
         }
     }

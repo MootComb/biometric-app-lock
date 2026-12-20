@@ -386,4 +386,8 @@
     <string name="templates_protect_hide_launcher_summary">Remove the launcher icon only</string>
     <string name="dashboard_hidden_apps_title">Hidden apps</string>
     <string name="dashboard_hidden_apps_more">More</string>
+    <string name="app_detail_hide_title">Hide app</string>
+    <string name="app_detail_hide_summary">Hide from launcher, query and launch</string>
+    <string name="app_detail_hide_launcher_title">Hide from launcher</string>
+    <string name="app_detail_hide_launcher_summary">Remove the launcher icon only</string>
 </resources>

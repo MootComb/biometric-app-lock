@@ -926,7 +926,8 @@ private fun XposedModule.hookLauncherApps(classLoader: ClassLoader): Boolean =
             val before = list.size
             list.removeAll { item ->
                 val pkg = pkgOfLauncherItem(item)
-                pkg != null && !isBlacklistedPackage(pkg) && shouldProtectHide(pkg, 0)
+                pkg != null && !isBlacklistedPackage(pkg) &&
+                    (shouldProtectHide(pkg, 0) || shouldProtectHideLauncher(pkg, 0))
             }
             if (list.size != before) Logger.debug { "launcher filtered ${before - list.size}" }
             result

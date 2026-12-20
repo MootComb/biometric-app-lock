@@ -29,6 +29,7 @@ import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -303,6 +304,40 @@ fun AppDetailScreen(
                     summary = templateName ?: stringResource(R.string.app_detail_template_default),
                     position = SectionPosition.Middle,
                     onClick = { showTemplateDialog = true },
+                )
+            }
+
+            item {
+                val templateProtectHide =
+                    overrides.templateId
+                        ?.let { id -> templates.firstOrNull { it.id == id }?.protectHide }
+                        ?: templates.firstOrNull { it.id == defaultTemplateId }?.protectHide
+                        ?: false
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.VisibilityOff,
+                    title = stringResource(R.string.app_detail_hide_title),
+                    summary = stringResource(R.string.app_detail_hide_summary),
+                    checked = overrides.protectHide ?: templateProtectHide,
+                    onCheckedChange = { app.appOverridesRepository.setProtectHide(packageKey, it) },
+                    position = SectionPosition.Middle,
+                )
+            }
+
+            item {
+                val templateProtectHideLauncher =
+                    overrides.templateId
+                        ?.let { id -> templates.firstOrNull { it.id == id }?.protectHideLauncher }
+                        ?: templates.firstOrNull { it.id == defaultTemplateId }?.protectHideLauncher
+                        ?: false
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.VisibilityOff,
+                    title = stringResource(R.string.app_detail_hide_launcher_title),
+                    summary = stringResource(R.string.app_detail_hide_launcher_summary),
+                    checked = overrides.protectHideLauncher ?: templateProtectHideLauncher,
+                    onCheckedChange = {
+                        app.appOverridesRepository.setProtectHideLauncher(packageKey, it)
+                    },
+                    position = SectionPosition.Middle,
                 )
             }
 

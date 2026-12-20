@@ -13,6 +13,8 @@ data class AppOverrides(
     val lockListedActivities: Boolean = false,
     val authMethods: Int? = null,
     val templateId: String? = null,
+    val protectHide: Boolean? = null,
+    val protectHideLauncher: Boolean? = null,
 )
 
 data class RecentActivity(
@@ -60,6 +62,10 @@ class AppOverridesRepository(
 
     private fun templateIdKey(pkg: String) = "app_override:$pkg:template_id"
 
+    private fun protectHideKey(pkg: String) = "app_override:$pkg:protect_hide"
+
+    private fun protectHideLauncherKey(pkg: String) = "app_override:$pkg:protect_hide_launcher"
+
     private fun recentsKey(pkg: String) = "recents:$pkg"
 
     private fun prefix(pkg: String) = "app_override:$pkg:"
@@ -72,6 +78,8 @@ class AppOverridesRepository(
             lockListedActivities = local.getBoolean(lockListedActivitiesKey(pkg), false),
             authMethods = local.getIntOrNull(authMethodsKey(pkg)),
             templateId = local.getString(templateIdKey(pkg), null)?.takeIf { it.isNotEmpty() },
+            protectHide = local.getBooleanOrNull(protectHideKey(pkg)),
+            protectHideLauncher = local.getBooleanOrNull(protectHideLauncherKey(pkg)),
         )
 
     fun authMethods(pkg: String): Int? = local.getIntOrNull(authMethodsKey(pkg))
@@ -179,12 +187,30 @@ class AppOverridesRepository(
         editLocalAndRemote { if (id == null) remove(key) else putString(key, id) }
     }
 
+    fun setProtectHide(
+        pkg: String,
+        enabled: Boolean?,
+    ) {
+        val key = protectHideKey(pkg)
+        editLocalAndRemote { if (enabled == null) remove(key) else putBoolean(key, enabled) }
+    }
+
+    fun setProtectHideLauncher(
+        pkg: String,
+        enabled: Boolean?,
+    ) {
+        val key = protectHideLauncherKey(pkg)
+        editLocalAndRemote { if (enabled == null) remove(key) else putBoolean(key, enabled) }
+    }
+
     fun reset(pkg: String) =
         editLocalAndRemote {
             remove(relockKey(pkg))
             remove(blockScreenshotsKey(pkg))
             remove(authMethodsKey(pkg))
             remove(templateIdKey(pkg))
+            remove(protectHideKey(pkg))
+            remove(protectHideLauncherKey(pkg))
         }
 
     fun prune(installedPackageKeys: Set<String>) {
