@@ -207,7 +207,8 @@ private class PendingPin(
     val requestedAt: Long,
 )
 
-@Volatile
+private val pendingPinLock = Any()
+
 private var pendingPin: PendingPin? = null
 
 internal fun stashPendingPin(
@@ -215,19 +216,32 @@ internal fun stashPendingPin(
     userId: Int,
     taskId: Int,
 ) {
-    pendingPin = PendingPin(packageKey(pkg, userId), taskId, SystemClock.elapsedRealtime())
+    synchronized(pendingPinLock) {
+        pendingPin = PendingPin(packageKey(pkg, userId), taskId, SystemClock.elapsedRealtime())
+    }
+}
+
+internal fun clearPendingPinForTask(taskId: Int) {
+    synchronized(pendingPinLock) {
+        if (pendingPin?.taskId == taskId) pendingPin = null
+    }
 }
 
 internal fun consumePendingPin(
     pkg: String,
     userId: Int,
-): Int? {
-    val pin = pendingPin ?: return null
-    if (pin.key != packageKey(pkg, userId)) return null
-    pendingPin = null
-    if (SystemClock.elapsedRealtime() - pin.requestedAt > PENDING_PIN_TTL_MS) return null
-    return pin.taskId
-}
+    taskId: Int? = null,
+): Int? =
+    synchronized(pendingPinLock) {
+        val pin = pendingPin ?: return@synchronized null
+        if (pin.key != packageKey(pkg, userId)) return@synchronized null
+        if (taskId != null && pin.taskId != taskId) return@synchronized null
+        pendingPin = null
+        if (SystemClock.elapsedRealtime() - pin.requestedAt > PENDING_PIN_TTL_MS) {
+            return@synchronized null
+        }
+        pin.taskId
+    }
 
 internal fun clearRuntimeStateForPackage(
     pkg: String,
@@ -252,12 +266,16 @@ internal fun relockOtherPackages(
     if (keepPkg == BiometricAuthActivity.MODULE_PACKAGE) return
     val now = SystemClock.elapsedRealtime()
     val keepKey = keepPkg?.let { packageKey(it, userId) }
+    var changed = false
     unlockedMap.entries.removeIf { (key, _) ->
         if (key == keepKey) return@removeIf false
         val pkg = key.substringBeforeLast(':')
         val uid = key.substringAfterLast(':').toIntOrNull() ?: 0
-        shouldRelockOnTransition(pkg, uid, now)
+        val due = shouldRelockOnTransition(pkg, uid, now)
+        if (due) changed = true
+        due
     }
+    if (changed) refreshSecureSurfaces()
 }
 
 // relocks every unlocked package whose delay elapsed and reports how many got dropped
@@ -271,6 +289,7 @@ internal fun relockElapsedUnlocks(): Int {
         if (due) relocked++
         due
     }
+    if (relocked > 0) refreshSecureSurfaces()
     return relocked
 }
 
@@ -431,6 +450,7 @@ private var wifiSsidCheckedAt = 0L
 @Volatile
 private var wifiSsidCached: String = ""
 
+@Suppress("DEPRECATION")
 private fun currentWifiSsid(): String {
     val now = SystemClock.elapsedRealtime()
     if (now - wifiSsidCheckedAt < 5000L) return wifiSsidCached
@@ -443,9 +463,7 @@ private fun currentWifiSsid(): String {
             if (wifiInfo != null) {
                 wifiInfo.ssid?.trim('"') ?: ""
             } else {
-                @Suppress("DEPRECATION")
                 val wm = ctx?.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-                @Suppress("DEPRECATION")
                 wm?.connectionInfo?.ssid?.trim('"') ?: ""
             }
         }.getOrDefault("")

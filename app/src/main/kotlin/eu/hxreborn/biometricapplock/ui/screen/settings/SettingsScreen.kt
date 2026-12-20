@@ -1,4 +1,4 @@
-@file:Suppress("AssignedValueIsNeverRead")
+@file:Suppress("AssignedValueIsNeverRead", "DEPRECATION")
 @file:OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 
 package eu.hxreborn.biometricapplock.ui.screen.settings
@@ -571,7 +571,6 @@ private fun themeModeLabel(mode: ThemeMode): String =
         ThemeMode.DARK -> stringResource(R.string.settings_theme_dark)
     }
 
-@Suppress("DEPRECATION")
 @Composable
 private fun LockCommandTokenCard(
     token: String,
