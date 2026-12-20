@@ -1,3 +1,4 @@
+
 package eu.hxreborn.biometricapplock.hook
 
 import android.app.Notification
@@ -11,6 +12,9 @@ import android.os.Handler
 import android.widget.Toast
 import eu.hxreborn.biometricapplock.BiometricAuthActivity
 import eu.hxreborn.biometricapplock.R
+import eu.hxreborn.biometricapplock.hook.shouldProtectClearData
+import eu.hxreborn.biometricapplock.hook.shouldProtectForceStop
+import eu.hxreborn.biometricapplock.hook.shouldProtectUninstall
 import eu.hxreborn.biometricapplock.receiver.packageEventsReceiver
 import eu.hxreborn.biometricapplock.receiver.registerConfigSync
 import eu.hxreborn.biometricapplock.receiver.registerPackageEvents
@@ -131,6 +135,8 @@ internal fun XposedModule.registerSystemServerHooks(
             "keyguardGoingAway" to hookKeyguardGoingAway(classLoader),
             "isSecureLocked" to hookFlagSecure(classLoader),
             "deletePackageX" to hookUninstall(classLoader),
+            "clearApplicationUserData" to hookClearData(classLoader),
+            "forceStopPackage" to hookForceStop(classLoader),
             "enqueueNotificationInternal" to hookNotificationEnqueue(classLoader),
         )
     val summary = installed.entries.joinToString(" ") { "${it.key}=${it.value}" }
@@ -620,6 +626,15 @@ private fun XposedModule.hookUninstall(classLoader: ClassLoader): Boolean =
             }
 
             // backstops silent deletes (pm, adb) and lets a fresh auth grant pass the retry
+            val userId = runCatching { chain.args.getOrNull(1) as? Int }.getOrNull() ?: 0
+            val protectedUninstall =
+                removedBySystem == false && !packageName.isNullOrEmpty() &&
+                    shouldProtectUninstall(packageName, userId)
+            if (protectedUninstall) {
+                Logger.info("blocked uninstall pkg=$packageName (template protect)")
+                return@intercept -1
+            }
+
             val needsBiometric =
                 removedBySystem == false && requireBiometricForUninstall() &&
                     !packageName.isNullOrEmpty() &&
@@ -780,3 +795,56 @@ private fun gateTopResumedIfLocked(
         )
     }
 }
+
+@Suppress("ktlint:standard:multiline-expression-wrapping")
+private fun XposedModule.hookClearData(classLoader: ClassLoader): Boolean =
+    runHookCatching {
+        val ams = classLoader.anyClassFromNames(
+            "com.android.server.am.ActivityManagerService",
+            "com.android.server.am.ActivityManagerService\$LocalService",
+        )
+        val method =
+            runCatching {
+                ams.findMethodInHierarchy(listOf("clearApplicationUserData")) {
+                    it.parameterCount >= 2
+                }
+            }.getOrNull() ?: error("clearApplicationUserData not found")
+        hook(method).intercept { chain ->
+            val pkg = chain.args.getOrNull(0) as? String
+            if (pkg != null) {
+                val userId = chain.args.getOrNull(1) as? Int ?: 0
+                if (shouldProtectClearData(pkg, userId)) {
+                    Logger.info("blocked clear data pkg=$pkg")
+                    return@intercept 0
+                }
+            }
+            chain.proceed()
+        }
+        Logger.info("hooked clearApplicationUserData args=${method.parameterCount}")
+    }.onFailure { Logger.warn("hookClearData unavailable: ${it.message}") }.isSuccess
+
+@Suppress("ktlint:standard:multiline-expression-wrapping")
+private fun XposedModule.hookForceStop(classLoader: ClassLoader): Boolean =
+    runHookCatching {
+        val ams = classLoader.anyClassFromNames(
+            "com.android.server.am.ActivityManagerService",
+        )
+        val method =
+            runCatching {
+                ams.findMethodInHierarchy(listOf("forceStopPackage")) {
+                    it.parameterCount == 2
+                }
+            }.getOrNull() ?: error("forceStopPackage not found")
+        hook(method).intercept { chain ->
+            val pkg = chain.args.getOrNull(0) as? String
+            if (pkg != null) {
+                val userId = chain.args.getOrNull(1) as? Int ?: 0
+                if (shouldProtectForceStop(pkg, userId)) {
+                    Logger.info("blocked force-stop pkg=$pkg")
+                    return@intercept null
+                }
+            }
+            chain.proceed()
+        }
+        Logger.info("hooked forceStopPackage args=${method.parameterCount}")
+    }.onFailure { Logger.warn("hookForceStop unavailable: ${it.message}") }.isSuccess

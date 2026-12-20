@@ -374,4 +374,10 @@
     <string name="secret_setup_first">Enter secret</string>
     <string name="secret_setup_confirm">Confirm secret</string>
     <string name="secret_setup_mismatch">Secrets do not match</string>
+    <string name="templates_protect_uninstall">Protect from uninstall</string>
+    <string name="templates_protect_uninstall_summary">Block uninstall attempts</string>
+    <string name="templates_protect_clear_data">Protect from clear data</string>
+    <string name="templates_protect_clear_data_summary">Block clearing app data</string>
+    <string name="templates_protect_force_stop">Protect from force-stop</string>
+    <string name="templates_protect_force_stop_summary">Block force-stop attempts</string>
 </resources>

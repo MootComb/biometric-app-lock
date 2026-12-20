@@ -14,7 +14,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.NotificationsOff
@@ -208,6 +211,36 @@ fun TemplateEditorScreen(
                     summary = stringResource(R.string.settings_hide_notification_content_summary),
                     checked = template.hideNotificationContent,
                     onCheckedChange = { update(template.copy(hideNotificationContent = it)) },
+                    position = SectionPosition.Middle,
+                )
+            }
+            item {
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.Delete,
+                    title = stringResource(R.string.templates_protect_uninstall),
+                    summary = stringResource(R.string.templates_protect_uninstall_summary),
+                    checked = template.protectUninstall,
+                    onCheckedChange = { update(template.copy(protectUninstall = it)) },
+                    position = SectionPosition.Middle,
+                )
+            }
+            item {
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.DeleteSweep,
+                    title = stringResource(R.string.templates_protect_clear_data),
+                    summary = stringResource(R.string.templates_protect_clear_data_summary),
+                    checked = template.protectClearData,
+                    onCheckedChange = { update(template.copy(protectClearData = it)) },
+                    position = SectionPosition.Middle,
+                )
+            }
+            item {
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.Block,
+                    title = stringResource(R.string.templates_protect_force_stop),
+                    summary = stringResource(R.string.templates_protect_force_stop_summary),
+                    checked = template.protectForceStop,
+                    onCheckedChange = { update(template.copy(protectForceStop = it)) },
                     position = SectionPosition.Bottom,
                 )
             }

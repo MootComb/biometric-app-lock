@@ -27,6 +27,11 @@ data class Template(
     val secretSalt: String? = null,
     val patternSize: Int = 3,
     val pinLength: Int = 4,
+    val protectUninstall: Boolean = false,
+    val protectClearData: Boolean = false,
+    val protectForceStop: Boolean = false,
+    val protectHide: Boolean = false,
+    val protectHideLauncher: Boolean = false,
 ) {
     fun toJson(): JSONObject =
         JSONObject().apply {
@@ -47,6 +52,11 @@ data class Template(
             if (secretSalt != null) put("secretSalt", secretSalt)
             put("patternSize", patternSize)
             put("pinLength", pinLength)
+            put("protectUninstall", protectUninstall)
+            put("protectClearData", protectClearData)
+            put("protectForceStop", protectForceStop)
+            put("protectHide", protectHide)
+            put("protectHideLauncher", protectHideLauncher)
         }
 
     companion object {
@@ -91,6 +101,11 @@ data class Template(
                     },
                 patternSize = obj.optInt("patternSize", 3),
                 pinLength = obj.optInt("pinLength", 4),
+                protectUninstall = obj.optBoolean("protectUninstall", false),
+                protectClearData = obj.optBoolean("protectClearData", false),
+                protectForceStop = obj.optBoolean("protectForceStop", false),
+                protectHide = obj.optBoolean("protectHide", false),
+                protectHideLauncher = obj.optBoolean("protectHideLauncher", false),
             )
         }
 

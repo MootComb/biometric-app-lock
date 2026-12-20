@@ -372,6 +372,31 @@ internal fun isActivityExempt(
     return if (key in appLockListedOnly) !inList else inList
 }
 
+internal fun shouldProtectUninstall(
+    pkg: String,
+    userId: Int,
+): Boolean = templateFor(pkg, userId).protectUninstall
+
+internal fun shouldProtectClearData(
+    pkg: String,
+    userId: Int,
+): Boolean = templateFor(pkg, userId).protectClearData
+
+internal fun shouldProtectForceStop(
+    pkg: String,
+    userId: Int,
+): Boolean = templateFor(pkg, userId).protectForceStop
+
+internal fun shouldProtectHide(
+    pkg: String,
+    userId: Int,
+): Boolean = templateFor(pkg, userId).protectHide
+
+internal fun shouldProtectHideLauncher(
+    pkg: String,
+    userId: Int,
+): Boolean = templateFor(pkg, userId).protectHideLauncher
+
 internal fun shouldRelockOnScreenOff(): Boolean = globalRelockOnScreenOff
 
 @Volatile
