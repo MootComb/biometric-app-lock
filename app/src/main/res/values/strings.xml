@@ -340,7 +340,7 @@
     <string name="templates_section_general">General</string>
     <string name="templates_name_title">Name</string>
     <string name="templates_secret_title">Unlock method</string>
-    <string name="templates_secret_none">None</string>
+    <string name="templates_secret_system">System</string>
     <string name="templates_secret_pin">PIN</string>
     <string name="templates_secret_password">Password</string>
     <string name="templates_secret_pattern">Pattern</string>

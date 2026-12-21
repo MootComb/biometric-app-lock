@@ -104,7 +104,7 @@ fun SecretPrompt(
             )
         }
 
-        SecretType.NONE -> {
+        SecretType.SYSTEM -> {
             onSuccess()
         }
     }
@@ -442,7 +442,7 @@ fun SecretSetupDialog(
             )
         }
 
-        SecretType.NONE -> {
+        SecretType.SYSTEM -> {
             onDismiss()
         }
     }

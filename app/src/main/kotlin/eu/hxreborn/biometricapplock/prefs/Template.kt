@@ -7,9 +7,7 @@ import java.util.UUID
 
 enum class LockBehavior { ONLY_THIS, SAME_TEMPLATE, ALL }
 
-enum class SecretType { NONE, PIN, PASSWORD, PATTERN }
-
-enum class UnlockMode { BOTH, SECRET_ONLY, BIOMETRIC_ONLY }
+enum class SecretType { SYSTEM, PIN, PASSWORD, PATTERN }
 
 data class Template(
     val id: String = UUID.randomUUID().toString(),
@@ -24,8 +22,7 @@ data class Template(
     val unlockMethods: Int = METHODS_DEFAULT,
     val lockBehavior: LockBehavior = LockBehavior.ONLY_THIS,
     val wifiSsids: List<String> = emptyList(),
-    val unlockMode: UnlockMode = UnlockMode.BIOMETRIC_ONLY,
-    val secretType: SecretType = SecretType.NONE,
+    val secretType: SecretType = SecretType.SYSTEM,
     val secretHash: String? = null,
     val secretSalt: String? = null,
     val patternSize: Int = 3,
@@ -50,7 +47,6 @@ data class Template(
             put("unlockMethods", unlockMethods)
             put("lockBehavior", lockBehavior.name)
             put("wifiSsids", JSONArray(wifiSsids))
-            put("unlockMode", unlockMode.name)
             put("secretType", secretType.name)
             if (secretHash != null) put("secretHash", secretHash)
             if (secretSalt != null) put("secretSalt", secretSalt)
@@ -88,22 +84,13 @@ data class Template(
                     runCatching { LockBehavior.valueOf(obj.optString("lockBehavior", "ONLY_THIS")) }
                         .getOrDefault(LockBehavior.ONLY_THIS),
                 wifiSsids = ssids,
-                unlockMode =
-                    runCatching {
-                        val raw =
-                            obj.optString(
-                                "unlockMode",
-                                obj.optString("secretMode", "BIOMETRIC_ONLY"),
-                            )
-                        when (raw) {
-                            "SYSTEM" -> UnlockMode.BIOMETRIC_ONLY
-                            "CUSTOM" -> UnlockMode.SECRET_ONLY
-                            else -> UnlockMode.valueOf(raw)
-                        }
-                    }.getOrDefault(UnlockMode.BIOMETRIC_ONLY),
                 secretType =
-                    runCatching { SecretType.valueOf(obj.optString("secretType", "NONE")) }
-                        .getOrDefault(SecretType.NONE),
+                    runCatching {
+                        when (val raw = obj.optString("secretType", "SYSTEM")) {
+                            "NONE" -> SecretType.SYSTEM
+                            else -> SecretType.valueOf(raw)
+                        }
+                    }.getOrDefault(SecretType.SYSTEM),
                 secretHash =
                     if (obj.has("secretHash")) {
                         obj.optString("secretHash").takeIf { it.isNotEmpty() && it != "null" }

@@ -48,13 +48,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.window.Dialog
 import eu.hxreborn.biometricapplock.App
 import eu.hxreborn.biometricapplock.R
 import eu.hxreborn.biometricapplock.prefs.LockBehavior
 import eu.hxreborn.biometricapplock.prefs.Prefs
 import eu.hxreborn.biometricapplock.prefs.SecretType
 import eu.hxreborn.biometricapplock.prefs.Template
-import eu.hxreborn.biometricapplock.prefs.UnlockMode
 import eu.hxreborn.biometricapplock.ui.component.BackButton
 import eu.hxreborn.biometricapplock.ui.component.ChoiceButtonGroup
 import eu.hxreborn.biometricapplock.ui.component.SectionCard
@@ -93,18 +93,20 @@ fun TemplateEditorScreen(
     if (showSecretDialog) {
         val minLength = if (template.secretType == SecretType.PIN) template.pinLength else 4
         val maxLength = if (template.secretType == SecretType.PIN) template.pinLength else 64
-        SecretSetupDialog(
-            secretType = template.secretType,
-            minLength = minLength,
-            maxLength = maxLength,
-            onConfirm = { secret ->
-                val salt = SecretHasher.randomSalt()
-                val hash = SecretHasher.hash(secret, salt)
-                update(template.copy(secretHash = hash, secretSalt = salt))
-                showSecretDialog = false
-            },
-            onDismiss = { showSecretDialog = false },
-        )
+        Dialog(onDismissRequest = { showSecretDialog = false }) {
+            SecretSetupDialog(
+                secretType = template.secretType,
+                minLength = minLength,
+                maxLength = maxLength,
+                onConfirm = { secret ->
+                    val salt = SecretHasher.randomSalt()
+                    val hash = SecretHasher.hash(secret, salt)
+                    update(template.copy(secretHash = hash, secretSalt = salt))
+                    showSecretDialog = false
+                },
+                onDismiss = { showSecretDialog = false },
+            )
+        }
     }
 
     if (showRelockDialog) {
@@ -280,68 +282,29 @@ fun TemplateEditorScreen(
                                 ),
                     ) {
                         Text(
-                            text = stringResource(R.string.templates_unlock_mode_title),
+                            text = stringResource(R.string.templates_secret_title),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         ChoiceButtonGroup(
-                            options = UnlockMode.entries,
-                            selected = template.unlockMode,
-                            onSelect = { newMode ->
+                            options = SecretType.entries,
+                            selected = template.secretType,
+                            onSelect = { newType ->
                                 val reset =
-                                    if (newMode == UnlockMode.BIOMETRIC_ONLY) {
+                                    if (newType != template.secretType) {
                                         template.copy(
-                                            unlockMode = newMode,
-                                            secretType = SecretType.NONE,
+                                            secretType = newType,
                                             secretHash = null,
                                             secretSalt = null,
                                         )
                                     } else {
-                                        val nextType =
-                                            if (template.secretType == SecretType.NONE) {
-                                                SecretType.PIN
-                                            } else {
-                                                template.secretType
-                                            }
-                                        template.copy(
-                                            unlockMode = newMode,
-                                            secretType = nextType,
-                                        )
+                                        template.copy(secretType = newType)
                                     }
                                 update(reset)
                             },
-                            label = { unlockModeLabel(it) },
+                            label = { secretTypeLabel(it) },
                         )
-                        if (template.unlockMode != UnlockMode.BIOMETRIC_ONLY) {
-                            Spacer(Modifier.height(Tokens.SpacingSm))
-                            Text(
-                                text = stringResource(R.string.templates_secret_title),
-                                style = MaterialTheme.typography.bodyLarge,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            ChoiceButtonGroup(
-                                options =
-                                    SecretType.entries.filter { it != SecretType.NONE },
-                                selected = template.secretType,
-                                onSelect = { newType ->
-                                    val reset =
-                                        if (newType != template.secretType) {
-                                            template.copy(
-                                                secretType = newType,
-                                                secretHash = null,
-                                                secretSalt = null,
-                                            )
-                                        } else {
-                                            template.copy(secretType = newType)
-                                        }
-                                    update(reset)
-                                },
-                                label = { secretTypeLabel(it) },
-                            )
-                        }
-                        if (template.unlockMode != UnlockMode.BIOMETRIC_ONLY &&
-                            template.secretType != SecretType.NONE
-                        ) {
+                        if (template.secretType != SecretType.SYSTEM) {
                             Spacer(Modifier.height(Tokens.SpacingSm))
                             Text(
                                 text =
@@ -358,9 +321,7 @@ fun TemplateEditorScreen(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(Tokens.SpacingSm),
                             ) {
-                                TextButton(
-                                    onClick = { showSecretDialog = true },
-                                ) {
+                                TextButton(onClick = { showSecretDialog = true }) {
                                     Text(
                                         stringResource(
                                             if (template.secretHash != null) {
@@ -387,9 +348,7 @@ fun TemplateEditorScreen(
                                 }
                             }
                         }
-                        if (template.unlockMode != UnlockMode.BIOMETRIC_ONLY &&
-                            template.secretType == SecretType.PIN
-                        ) {
+                        if (template.secretType == SecretType.PIN) {
                             Spacer(Modifier.height(Tokens.SpacingSm))
                             Text(
                                 text = stringResource(R.string.templates_pin_length_title),
@@ -402,9 +361,7 @@ fun TemplateEditorScreen(
                                 label = { it.toString() },
                             )
                         }
-                        if (template.unlockMode != UnlockMode.BIOMETRIC_ONLY &&
-                            template.secretType == SecretType.PATTERN
-                        ) {
+                        if (template.secretType == SecretType.PATTERN) {
                             Spacer(Modifier.height(Tokens.SpacingSm))
                             Text(
                                 text = stringResource(R.string.templates_pattern_size_title),
@@ -543,20 +500,10 @@ fun TemplateEditorScreen(
 }
 
 @Composable
-private fun unlockModeLabel(mode: UnlockMode): String =
-    stringResource(
-        when (mode) {
-            UnlockMode.BOTH -> R.string.templates_unlock_mode_both
-            UnlockMode.SECRET_ONLY -> R.string.templates_unlock_mode_secret_only
-            UnlockMode.BIOMETRIC_ONLY -> R.string.templates_unlock_mode_biometric_only
-        },
-    )
-
-@Composable
 private fun secretTypeLabel(type: SecretType): String =
     stringResource(
         when (type) {
-            SecretType.NONE -> R.string.templates_secret_none
+            SecretType.SYSTEM -> R.string.templates_secret_system
             SecretType.PIN -> R.string.templates_secret_pin
             SecretType.PASSWORD -> R.string.templates_secret_password
             SecretType.PATTERN -> R.string.templates_secret_pattern
