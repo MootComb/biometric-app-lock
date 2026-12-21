@@ -52,6 +52,7 @@ import eu.hxreborn.biometricapplock.App
 import eu.hxreborn.biometricapplock.R
 import eu.hxreborn.biometricapplock.prefs.LockBehavior
 import eu.hxreborn.biometricapplock.prefs.Prefs
+import eu.hxreborn.biometricapplock.prefs.SecretMode
 import eu.hxreborn.biometricapplock.prefs.SecretType
 import eu.hxreborn.biometricapplock.prefs.Template
 import eu.hxreborn.biometricapplock.ui.component.BackButton
@@ -331,24 +332,58 @@ fun TemplateEditorScreen(
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         ChoiceButtonGroup(
-                            options = SecretType.entries,
-                            selected = template.secretType,
-                            onSelect = { newType ->
+                            options = SecretMode.entries,
+                            selected = template.secretMode,
+                            onSelect = { newMode ->
                                 val reset =
-                                    if (newType != template.secretType) {
+                                    if (newMode == SecretMode.SYSTEM) {
                                         template.copy(
-                                            secretType = newType,
+                                            secretMode = newMode,
+                                            secretType = SecretType.NONE,
                                             secretHash = null,
                                             secretSalt = null,
                                         )
                                     } else {
-                                        template.copy(secretType = newType)
+                                        val nextType =
+                                            if (template.secretType == SecretType.NONE) {
+                                                SecretType.PIN
+                                            } else {
+                                                template.secretType
+                                            }
+                                        template.copy(
+                                            secretMode = newMode,
+                                            secretType = nextType,
+                                        )
                                     }
                                 update(reset)
                             },
-                            label = { secretTypeLabel(it) },
+                            label = { secretModeLabel(it) },
                         )
-                        if (template.secretType != SecretType.NONE) {
+                        if (template.secretMode != SecretMode.SYSTEM) {
+                            Spacer(Modifier.height(Tokens.SpacingSm))
+                            ChoiceButtonGroup(
+                                options =
+                                    SecretType.entries.filter { it != SecretType.NONE },
+                                selected = template.secretType,
+                                onSelect = { newType ->
+                                    val reset =
+                                        if (newType != template.secretType) {
+                                            template.copy(
+                                                secretType = newType,
+                                                secretHash = null,
+                                                secretSalt = null,
+                                            )
+                                        } else {
+                                            template.copy(secretType = newType)
+                                        }
+                                    update(reset)
+                                },
+                                label = { secretTypeLabel(it) },
+                            )
+                        }
+                        if (template.secretMode != SecretMode.SYSTEM &&
+                            template.secretType != SecretType.NONE
+                        ) {
                             Spacer(Modifier.height(Tokens.SpacingSm))
                             Text(
                                 text =
@@ -394,7 +429,9 @@ fun TemplateEditorScreen(
                                 }
                             }
                         }
-                        if (template.secretType == SecretType.PIN) {
+                        if (template.secretMode != SecretMode.SYSTEM &&
+                            template.secretType == SecretType.PIN
+                        ) {
                             Spacer(Modifier.height(Tokens.SpacingSm))
                             Text(
                                 text = stringResource(R.string.templates_pin_length_title),
@@ -407,7 +444,9 @@ fun TemplateEditorScreen(
                                 label = { it.toString() },
                             )
                         }
-                        if (template.secretType == SecretType.PATTERN) {
+                        if (template.secretMode != SecretMode.SYSTEM &&
+                            template.secretType == SecretType.PATTERN
+                        ) {
                             Spacer(Modifier.height(Tokens.SpacingSm))
                             Text(
                                 text = stringResource(R.string.templates_pattern_size_title),
@@ -497,6 +536,16 @@ fun TemplateEditorScreen(
         }
     }
 }
+
+@Composable
+private fun secretModeLabel(mode: SecretMode): String =
+    stringResource(
+        when (mode) {
+            SecretMode.SYSTEM -> R.string.templates_secret_mode_system
+            SecretMode.CUSTOM -> R.string.templates_secret_mode_custom
+            SecretMode.BOTH -> R.string.templates_secret_mode_both
+        },
+    )
 
 @Composable
 private fun secretTypeLabel(type: SecretType): String =

@@ -9,6 +9,8 @@ enum class LockBehavior { ONLY_THIS, SAME_TEMPLATE, ALL }
 
 enum class SecretType { NONE, PIN, PASSWORD, PATTERN }
 
+enum class SecretMode { SYSTEM, CUSTOM, BOTH }
+
 data class Template(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "Default",
@@ -22,6 +24,7 @@ data class Template(
     val unlockMethods: Int = METHODS_DEFAULT,
     val lockBehavior: LockBehavior = LockBehavior.ONLY_THIS,
     val wifiSsids: List<String> = emptyList(),
+    val secretMode: SecretMode = SecretMode.SYSTEM,
     val secretType: SecretType = SecretType.NONE,
     val secretHash: String? = null,
     val secretSalt: String? = null,
@@ -47,6 +50,7 @@ data class Template(
             put("unlockMethods", unlockMethods)
             put("lockBehavior", lockBehavior.name)
             put("wifiSsids", JSONArray(wifiSsids))
+            put("secretMode", secretMode.name)
             put("secretType", secretType.name)
             if (secretHash != null) put("secretHash", secretHash)
             if (secretSalt != null) put("secretSalt", secretSalt)
@@ -84,6 +88,9 @@ data class Template(
                     runCatching { LockBehavior.valueOf(obj.optString("lockBehavior", "ONLY_THIS")) }
                         .getOrDefault(LockBehavior.ONLY_THIS),
                 wifiSsids = ssids,
+                secretMode =
+                    runCatching { SecretMode.valueOf(obj.optString("secretMode", "SYSTEM")) }
+                        .getOrDefault(SecretMode.SYSTEM),
                 secretType =
                     runCatching { SecretType.valueOf(obj.optString("secretType", "NONE")) }
                         .getOrDefault(SecretType.NONE),

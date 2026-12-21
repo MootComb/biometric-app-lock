@@ -390,4 +390,7 @@
     <string name="app_detail_hide_summary">Hide from launcher, query and launch</string>
     <string name="app_detail_hide_launcher_title">Hide from launcher</string>
     <string name="app_detail_hide_launcher_summary">Remove the launcher icon only</string>
+    <string name="templates_secret_mode_system">System</string>
+    <string name="templates_secret_mode_custom">Custom</string>
+    <string name="templates_secret_mode_both">Both</string>
 </resources>

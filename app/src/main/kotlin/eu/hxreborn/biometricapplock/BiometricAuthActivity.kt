@@ -14,6 +14,7 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import eu.hxreborn.biometricapplock.prefs.Prefs
+import eu.hxreborn.biometricapplock.prefs.SecretMode
 import eu.hxreborn.biometricapplock.prefs.SecretType
 import eu.hxreborn.biometricapplock.prefs.Template
 import eu.hxreborn.biometricapplock.ui.screen.SecretPrompt
@@ -126,8 +127,20 @@ open class BiometricAuthActivity : ComponentActivity() {
         // an unusable per-app policy keeps the app locked, never widens to the global one
         val methods = forceMethods ?: (packageKey?.let(::appMethods) ?: globalMethods())
         val template = templateForTarget()
-        val hasSecret = template.secretType != SecretType.NONE && template.secretHash != null
-        val authenticators = usableAuthenticators(bm, methods, this)
+        val useSystem = template.secretMode != SecretMode.CUSTOM
+        val hasSecret =
+            template.secretMode != SecretMode.SYSTEM &&
+                template.secretType != SecretType.NONE &&
+                template.secretHash != null
+        if (!useSystem) {
+            if (hasSecret) {
+                showSecretPrompt(template)
+            } else {
+                onResult(AUTH_CANCELLED)
+            }
+            return
+        }
+        var authenticators = usableAuthenticators(bm, methods, this)
         if (authenticators == null) {
             if (hasSecret) {
                 showSecretPrompt(template)
@@ -136,6 +149,9 @@ open class BiometricAuthActivity : ComponentActivity() {
             Log.w(TAG, "no usable auth method methods=$methods pkg=$targetPkg")
             onResult(AUTH_CANCELLED)
             return
+        }
+        if (hasSecret) {
+            authenticators = authenticators and Authenticators.DEVICE_CREDENTIAL.inv()
         }
 
         val cancellation = CancellationSignal()
@@ -205,22 +221,20 @@ open class BiometricAuthActivity : ComponentActivity() {
                 .setTitle(title)
                 .setConfirmationRequired(requireConfirmation)
                 .setAllowedAuthenticators(authenticators)
-        if (authenticators and Authenticators.DEVICE_CREDENTIAL == 0) {
-            if (hasSecret) {
-                builder.setNegativeButton(
-                    getString(R.string.secret_use_password),
-                    executor,
-                ) { _, _ ->
-                    cancellation.cancel()
-                    stopMiuiFace()
-                    showSecretPrompt(template)
-                }
-            } else {
-                builder.setNegativeButton(getString(android.R.string.cancel), executor) { _, _ ->
-                    cancellation.cancel()
-                    stopMiuiFace()
-                    onResult(AUTH_CANCELLED)
-                }
+        if (hasSecret) {
+            builder.setNegativeButton(
+                getString(R.string.secret_use_password),
+                executor,
+            ) { _, _ ->
+                cancellation.cancel()
+                stopMiuiFace()
+                showSecretPrompt(template)
+            }
+        } else if (authenticators and Authenticators.DEVICE_CREDENTIAL == 0) {
+            builder.setNegativeButton(getString(android.R.string.cancel), executor) { _, _ ->
+                cancellation.cancel()
+                stopMiuiFace()
+                onResult(AUTH_CANCELLED)
             }
         }
         builder.build().authenticate(
