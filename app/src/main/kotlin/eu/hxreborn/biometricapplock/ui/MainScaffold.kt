@@ -26,7 +26,6 @@ import eu.hxreborn.biometricapplock.App
 import eu.hxreborn.biometricapplock.prefs.AppPrefs
 import eu.hxreborn.biometricapplock.prefs.Prefs
 import eu.hxreborn.biometricapplock.ui.component.ChangelogSheet
-import eu.hxreborn.biometricapplock.ui.component.DebugBadge
 import eu.hxreborn.biometricapplock.ui.navigation.BottomNav
 import eu.hxreborn.biometricapplock.ui.navigation.ClassicBottomNav
 import eu.hxreborn.biometricapplock.ui.navigation.MainNavDisplay
@@ -101,13 +100,6 @@ fun MainScaffold(viewModel: ScopeViewModel) {
                 viewModel = viewModel,
                 contentPadding = contentPadding,
                 onShowUpdateSheet = { showUpdateSheet = true },
-            )
-            DebugBadge(
-                modifier =
-                    Modifier
-                        .align(Alignment.TopEnd)
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(Tokens.SpacingSm),
             )
         }
     }

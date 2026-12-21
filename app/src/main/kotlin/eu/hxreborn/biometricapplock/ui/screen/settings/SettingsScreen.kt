@@ -8,9 +8,11 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +33,7 @@ import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Download
+import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.FormatPaint
 import androidx.compose.material.icons.outlined.Info
@@ -44,16 +47,19 @@ import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material.icons.outlined.TouchApp
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -84,6 +90,7 @@ import eu.hxreborn.biometricapplock.App
 import eu.hxreborn.biometricapplock.BuildConfig
 import eu.hxreborn.biometricapplock.R
 import eu.hxreborn.biometricapplock.prefs.AppPrefs
+import eu.hxreborn.biometricapplock.prefs.BackupOptions
 import eu.hxreborn.biometricapplock.prefs.BoolPref
 import eu.hxreborn.biometricapplock.prefs.Prefs
 import eu.hxreborn.biometricapplock.prefs.SettingsBackup
@@ -126,6 +133,37 @@ fun SettingsScreen(
     val context = LocalContext.current
     val app = App.from(context)
     val haptics = LocalHapticFeedback.current
+    val exportLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(SettingsBackup.export(context).toByteArray())
+                }
+            }.onSuccess {
+                Toast.makeText(context, R.string.backup_saved, Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, R.string.backup_save_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    val importLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            val text =
+                runCatching {
+                    context.contentResolver
+                        .openInputStream(uri)
+                        ?.bufferedReader()
+                        ?.use { it.readText() }
+                }.getOrNull() ?: return@rememberLauncherForActivityResult
+            val result =
+                runCatching { SettingsBackup.import(context, text, BackupOptions()) }.getOrNull()
+            if (result != null) {
+                Toast.makeText(context, R.string.backup_restored, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, R.string.backup_restore_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
     val coroutineScope = rememberCoroutineScope()
     val prefs by app.prefsRepository.state.collectAsStateWithLifecycle(initialValue = AppPrefs.Defaults)
     val cachedAvailable by app.updateRepository.cachedAvailable.collectAsStateWithLifecycle()
@@ -537,15 +575,55 @@ fun SettingsScreen(
                 }
             }
 
+            item { SettingsSectionHeader(title = stringResource(R.string.settings_templates_title)) }
             item {
                 PreferenceRow(
-                    icon = Icons.Outlined.Save,
-                    title = stringResource(R.string.settings_backup_title),
-                    summary = stringResource(R.string.settings_backup_summary),
+                    icon = Icons.Outlined.Tune,
+                    title = stringResource(R.string.settings_templates_title),
+                    summary = stringResource(R.string.settings_templates_summary),
                     position = SectionPosition.Single,
-                    onClick = onNavigateToBackup,
+                    onClick = onNavigateToTemplates,
                     trailing = { Chevron() },
                 )
+            }
+
+            item { SettingsSectionHeader(title = stringResource(R.string.settings_backup_title)) }
+            item {
+                Row(
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                horizontal = Tokens.SectionHorizontalMargin,
+                                vertical = Tokens.SectionItemSpacing,
+                            ),
+                    horizontalArrangement = Arrangement.spacedBy(Tokens.SpacingSm),
+                ) {
+                    OutlinedButton(
+                        onClick = { exportLauncher.launch("biometric-app-lock-backup.json") },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Save,
+                            contentDescription = null,
+                            modifier = Modifier.size(Tokens.SettingsIconSize),
+                        )
+                        Spacer(Modifier.width(Tokens.SpacingSm))
+                        Text(stringResource(R.string.backup_export))
+                    }
+                    FilledTonalButton(
+                        onClick = { importLauncher.launch(arrayOf("application/json")) },
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.FileOpen,
+                            contentDescription = null,
+                            modifier = Modifier.size(Tokens.SettingsIconSize),
+                        )
+                        Spacer(Modifier.width(Tokens.SpacingSm))
+                        Text(stringResource(R.string.backup_import))
+                    }
+                }
             }
 
             item { Spacer(Modifier.height(Tokens.SectionHeaderTopPadding)) }
@@ -578,6 +656,37 @@ private fun LockCommandTokenCard(
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
+    val exportLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { out ->
+                    out.write(SettingsBackup.export(context).toByteArray())
+                }
+            }.onSuccess {
+                Toast.makeText(context, R.string.backup_saved, Toast.LENGTH_SHORT).show()
+            }.onFailure {
+                Toast.makeText(context, R.string.backup_save_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
+    val importLauncher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            val text =
+                runCatching {
+                    context.contentResolver
+                        .openInputStream(uri)
+                        ?.bufferedReader()
+                        ?.use { it.readText() }
+                }.getOrNull() ?: return@rememberLauncherForActivityResult
+            val result =
+                runCatching { SettingsBackup.import(context, text, BackupOptions()) }.getOrNull()
+            if (result != null) {
+                Toast.makeText(context, R.string.backup_restored, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, R.string.backup_restore_failed, Toast.LENGTH_SHORT).show()
+            }
+        }
     val clipboard = LocalClipboardManager.current
     var visible by rememberSaveable { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf(token) }
