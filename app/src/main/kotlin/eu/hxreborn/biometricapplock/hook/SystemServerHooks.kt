@@ -457,7 +457,7 @@ private fun XposedModule.hookRecentsLaunch(classLoader: ClassLoader): Boolean =
                 return@intercept chain.proceed()
             }
 
-            val opaque = shouldUseOpaqueUnlockPrompt()
+            val opaque = shouldUseOpaqueUnlockPrompt(entry.packageName, entry.userId)
             Logger.debug {
                 "recents gate pkg=${entry.packageName} user=${entry.userId} taskId=$taskId " +
                     "pid=${chain.args[0]} uid=${chain.args[1]} " +
@@ -1020,7 +1020,10 @@ private fun pkgOfLauncherItem(item: Any?): String? =
                 ai.javaClass.getMethod("getPackageName").invoke(ai) as? String
             }.getOrNull()
         } else {
-            null
+            runCatching {
+                val app = item?.javaClass?.getMethod("getApplicationInfo")?.invoke(item)
+                app?.javaClass?.getField("packageName")?.get(app) as? String
+            }.getOrNull()
         }
     } catch (_: Throwable) {
         null
@@ -1081,9 +1084,10 @@ private fun XposedModule.hookLauncherApps(classLoader: ClassLoader): Boolean =
                     pkg != null && !isBlacklistedPackage(pkg) &&
                         (shouldProtectHide(pkg, userId) || shouldProtectHideLauncher(pkg, userId))
                 }
-            if (filtered.size != before) {
-                Logger.debug { "launcher filtered ${before - filtered.size}" }
-            }
+            Logger.info(
+                "launcher filter before=$before after=${filtered.size} " +
+                    "user=$userId caller=${android.os.Binder.getCallingUid()}",
+            )
             filtered
         }
         Logger.info("hooked queryIntentLauncherActivities args=${method.parameterCount}")
@@ -1108,7 +1112,10 @@ private fun XposedModule.hookQueryIntent(classLoader: ClassLoader): Boolean =
                         !isCallerAllowedForHidden(callerUid, callerPkg, pkg)
                 }
             if (filtered.size != list.size) {
-                Logger.debug { "query filtered ${list.size - filtered.size}" }
+                Logger.info(
+                    "query filter before=${list.size} after=${filtered.size} " +
+                        "user=$userId caller=$callerPkg",
+                )
             }
             filtered
         }

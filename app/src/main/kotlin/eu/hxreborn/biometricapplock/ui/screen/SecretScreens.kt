@@ -402,98 +402,48 @@ fun SecretSetupDialog(
     onConfirm: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var first by remember { mutableStateOf("") }
-    var second by remember { mutableStateOf("") }
-    var visible by remember { mutableStateOf(false) }
-    val isPassword = secretType == SecretType.PASSWORD
-    val tooShort = first.length < minLength
-    val mismatch = second.isNotEmpty() && first != second
-    val canConfirm = !tooShort && first == second && first.isNotEmpty()
-
-    androidx.compose.material3.AlertDialog(
-        onDismissRequest = onDismiss,
-        title = {
-            Text(
-                text =
-                    stringResource(
-                        when (secretType) {
-                            SecretType.PIN -> R.string.secret_setup_pin
-                            SecretType.PASSWORD -> R.string.secret_setup_password
-                            SecretType.PATTERN -> R.string.secret_setup_pattern
-                            SecretType.NONE -> R.string.secret_setup_password
-                        },
-                    ),
+    var first by remember { mutableStateOf<String?>(null) }
+    val onStep: (String) -> Boolean = { input ->
+        if (first == null) {
+            first = input
+            true
+        } else if (input == first) {
+            onConfirm(input)
+            true
+        } else {
+            first = null
+            false
+        }
+    }
+    when (secretType) {
+        SecretType.PIN -> {
+            PinScreen(
+                pinLength = minLength,
+                onSuccess = onStep,
+                onCancel = onDismiss,
             )
-        },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = first,
-                    onValueChange = { if (it.length <= maxLength) first = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.secret_setup_first)) },
-                    visualTransformation =
-                        if (isPassword && !visible) {
-                            PasswordVisualTransformation()
-                        } else {
-                            VisualTransformation.None
-                        },
-                    trailingIcon =
-                        if (isPassword) {
-                            {
-                                IconButton(onClick = { visible = !visible }) {
-                                    Icon(
-                                        imageVector =
-                                            if (visible) {
-                                                Icons.Outlined.VisibilityOff
-                                            } else {
-                                                Icons.Outlined.Visibility
-                                            },
-                                        contentDescription = null,
-                                    )
-                                }
-                            }
-                        } else {
-                            null
-                        },
-                    isError = tooShort && first.isNotEmpty(),
-                )
-                OutlinedTextField(
-                    value = second,
-                    onValueChange = { if (it.length <= maxLength) second = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.secret_setup_confirm)) },
-                    visualTransformation =
-                        if (isPassword && !visible) {
-                            PasswordVisualTransformation()
-                        } else {
-                            VisualTransformation.None
-                        },
-                    isError = mismatch,
-                )
-                if (mismatch) {
-                    Text(
-                        text = stringResource(R.string.secret_setup_mismatch),
-                        color = MaterialTheme.colorScheme.error,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(
-                onClick = { onConfirm(first) },
-                enabled = canConfirm,
-            ) {
-                Text(stringResource(android.R.string.ok))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(android.R.string.cancel))
-            }
-        },
-    )
+        }
+
+        SecretType.PASSWORD -> {
+            PasswordScreen(
+                minLength = minLength,
+                maxLength = maxLength,
+                onSuccess = onStep,
+                onCancel = onDismiss,
+            )
+        }
+
+        SecretType.PATTERN -> {
+            PatternScreen(
+                gridSize = 3,
+                minPoints = 4,
+                onSuccess = onStep,
+                onCancel = onDismiss,
+            )
+        }
+
+        SecretType.NONE -> {
+            onDismiss()
+        }
+    }
 }

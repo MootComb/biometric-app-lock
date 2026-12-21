@@ -157,7 +157,7 @@ internal fun tryRedirect(
                     packageName,
                     userId,
                     token,
-                    shouldUseOpaqueUnlockPrompt(),
+                    shouldUseOpaqueUnlockPrompt(packageName, userId),
                     className,
                 )
             originalIntent?.let { stashLaunch(token, it) }
@@ -542,7 +542,7 @@ internal fun postAuthLaunch(
             entry.packageName,
             entry.userId,
             token,
-            forceOpaque || shouldUseOpaqueUnlockPrompt(),
+            forceOpaque || shouldUseOpaqueUnlockPrompt(entry.packageName, entry.userId),
             className = entry.topActivity,
         )
 

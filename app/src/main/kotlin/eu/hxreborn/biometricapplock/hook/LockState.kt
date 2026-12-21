@@ -476,7 +476,10 @@ internal fun shouldRelockOnTaskRemoved(): Boolean = globalRelockOnTaskRemoved
 
 internal fun shouldPreventModuleUninstall(): Boolean = globalPreventModuleUninstall
 
-internal fun shouldUseOpaqueUnlockPrompt(): Boolean = globalUseOpaqueUnlockPrompt
+internal fun shouldUseOpaqueUnlockPrompt(
+    pkg: String,
+    userId: Int,
+): Boolean = templateFor(pkg, userId).opaquePrompt
 
 internal fun requireBiometricForUninstall(): Boolean = globalRequireBiometricUninstall
 

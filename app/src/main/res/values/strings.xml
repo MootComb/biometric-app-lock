@@ -339,7 +339,7 @@
     <string name="templates_edit_title">Edit template</string>
     <string name="templates_section_general">General</string>
     <string name="templates_name_title">Name</string>
-    <string name="templates_secret_title">App secret</string>
+    <string name="templates_secret_title">Unlock method</string>
     <string name="templates_secret_none">None</string>
     <string name="templates_secret_pin">PIN</string>
     <string name="templates_secret_password">Password</string>
@@ -390,7 +390,8 @@
     <string name="app_detail_hide_summary">Hide from launcher, query and launch</string>
     <string name="app_detail_hide_launcher_title">Hide from launcher</string>
     <string name="app_detail_hide_launcher_summary">Remove the launcher icon only</string>
-    <string name="templates_secret_mode_system">System</string>
-    <string name="templates_secret_mode_custom">Custom</string>
-    <string name="templates_secret_mode_both">Both</string>
+    <string name="templates_unlock_mode_title">Unlock mode</string>
+    <string name="templates_unlock_mode_both">Password and biometric</string>
+    <string name="templates_unlock_mode_secret_only">Password only</string>
+    <string name="templates_unlock_mode_biometric_only">Biometric only</string>
 </resources>

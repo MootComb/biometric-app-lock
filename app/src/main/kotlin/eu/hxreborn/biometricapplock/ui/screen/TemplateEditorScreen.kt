@@ -52,9 +52,9 @@ import eu.hxreborn.biometricapplock.App
 import eu.hxreborn.biometricapplock.R
 import eu.hxreborn.biometricapplock.prefs.LockBehavior
 import eu.hxreborn.biometricapplock.prefs.Prefs
-import eu.hxreborn.biometricapplock.prefs.SecretMode
 import eu.hxreborn.biometricapplock.prefs.SecretType
 import eu.hxreborn.biometricapplock.prefs.Template
+import eu.hxreborn.biometricapplock.prefs.UnlockMode
 import eu.hxreborn.biometricapplock.ui.component.BackButton
 import eu.hxreborn.biometricapplock.ui.component.ChoiceButtonGroup
 import eu.hxreborn.biometricapplock.ui.component.SectionCard
@@ -159,33 +159,6 @@ fun TemplateEditorScreen(
                             onValueChange = { update(template.copy(name = it)) },
                             modifier = Modifier.fillMaxWidth().padding(top = Tokens.SpacingSm),
                             singleLine = true,
-                        )
-                    }
-                }
-            }
-
-            item { SettingsSectionHeader(title = stringResource(R.string.templates_section_behavior)) }
-            item {
-                SectionCard {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    Tokens.PreferenceRowHorizontalPadding,
-                                    Tokens.PreferenceRowVerticalPadding,
-                                ),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.templates_lock_behavior_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        ChoiceButtonGroup(
-                            options = LockBehavior.entries,
-                            selected = template.lockBehavior,
-                            onSelect = { update(template.copy(lockBehavior = it)) },
-                            label = { lockBehaviorLabel(it) },
                         )
                     }
                 }
@@ -296,27 +269,7 @@ fun TemplateEditorScreen(
 
             item { SettingsSectionHeader(title = stringResource(R.string.unlock_section)) }
             item {
-                SwitchPreferenceRow(
-                    icon = Icons.Outlined.Dialpad,
-                    title = stringResource(R.string.settings_unlock_confirmation_title),
-                    summary = stringResource(R.string.settings_unlock_confirmation_summary),
-                    checked = template.requireConfirmation,
-                    onCheckedChange = { update(template.copy(requireConfirmation = it)) },
-                    position = SectionPosition.Top,
-                )
-            }
-            item {
-                SwitchPreferenceRow(
-                    icon = Icons.Outlined.Bolt,
-                    title = stringResource(R.string.settings_opaque_unlock_prompt_title),
-                    summary = stringResource(R.string.settings_opaque_unlock_prompt_summary),
-                    checked = template.opaquePrompt,
-                    onCheckedChange = { update(template.copy(opaquePrompt = it)) },
-                    position = SectionPosition.Middle,
-                )
-            }
-            item {
-                SectionCard(position = SectionPosition.Bottom) {
+                SectionCard(position = SectionPosition.Top) {
                     Column(
                         modifier =
                             Modifier
@@ -327,18 +280,18 @@ fun TemplateEditorScreen(
                                 ),
                     ) {
                         Text(
-                            text = stringResource(R.string.templates_secret_title),
+                            text = stringResource(R.string.templates_unlock_mode_title),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         ChoiceButtonGroup(
-                            options = SecretMode.entries,
-                            selected = template.secretMode,
+                            options = UnlockMode.entries,
+                            selected = template.unlockMode,
                             onSelect = { newMode ->
                                 val reset =
-                                    if (newMode == SecretMode.SYSTEM) {
+                                    if (newMode == UnlockMode.BIOMETRIC_ONLY) {
                                         template.copy(
-                                            secretMode = newMode,
+                                            unlockMode = newMode,
                                             secretType = SecretType.NONE,
                                             secretHash = null,
                                             secretSalt = null,
@@ -351,16 +304,21 @@ fun TemplateEditorScreen(
                                                 template.secretType
                                             }
                                         template.copy(
-                                            secretMode = newMode,
+                                            unlockMode = newMode,
                                             secretType = nextType,
                                         )
                                     }
                                 update(reset)
                             },
-                            label = { secretModeLabel(it) },
+                            label = { unlockModeLabel(it) },
                         )
-                        if (template.secretMode != SecretMode.SYSTEM) {
+                        if (template.unlockMode != UnlockMode.BIOMETRIC_ONLY) {
                             Spacer(Modifier.height(Tokens.SpacingSm))
+                            Text(
+                                text = stringResource(R.string.templates_secret_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
                             ChoiceButtonGroup(
                                 options =
                                     SecretType.entries.filter { it != SecretType.NONE },
@@ -381,7 +339,7 @@ fun TemplateEditorScreen(
                                 label = { secretTypeLabel(it) },
                             )
                         }
-                        if (template.secretMode != SecretMode.SYSTEM &&
+                        if (template.unlockMode != UnlockMode.BIOMETRIC_ONLY &&
                             template.secretType != SecretType.NONE
                         ) {
                             Spacer(Modifier.height(Tokens.SpacingSm))
@@ -429,7 +387,7 @@ fun TemplateEditorScreen(
                                 }
                             }
                         }
-                        if (template.secretMode != SecretMode.SYSTEM &&
+                        if (template.unlockMode != UnlockMode.BIOMETRIC_ONLY &&
                             template.secretType == SecretType.PIN
                         ) {
                             Spacer(Modifier.height(Tokens.SpacingSm))
@@ -444,7 +402,7 @@ fun TemplateEditorScreen(
                                 label = { it.toString() },
                             )
                         }
-                        if (template.secretMode != SecretMode.SYSTEM &&
+                        if (template.unlockMode != UnlockMode.BIOMETRIC_ONLY &&
                             template.secretType == SecretType.PATTERN
                         ) {
                             Spacer(Modifier.height(Tokens.SpacingSm))
@@ -459,6 +417,53 @@ fun TemplateEditorScreen(
                                 label = { "$it" + "x" + "$it" },
                             )
                         }
+                    }
+                }
+            }
+            item {
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.Dialpad,
+                    title = stringResource(R.string.settings_unlock_confirmation_title),
+                    summary = stringResource(R.string.settings_unlock_confirmation_summary),
+                    checked = template.requireConfirmation,
+                    onCheckedChange = { update(template.copy(requireConfirmation = it)) },
+                    position = SectionPosition.Middle,
+                )
+            }
+            item {
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.Bolt,
+                    title = stringResource(R.string.settings_opaque_unlock_prompt_title),
+                    summary = stringResource(R.string.settings_opaque_unlock_prompt_summary),
+                    checked = template.opaquePrompt,
+                    onCheckedChange = { update(template.copy(opaquePrompt = it)) },
+                    position = SectionPosition.Bottom,
+                )
+            }
+
+            item { SettingsSectionHeader(title = stringResource(R.string.templates_section_behavior)) }
+            item {
+                SectionCard {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    Tokens.PreferenceRowHorizontalPadding,
+                                    Tokens.PreferenceRowVerticalPadding,
+                                ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.templates_lock_behavior_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        ChoiceButtonGroup(
+                            options = LockBehavior.entries,
+                            selected = template.lockBehavior,
+                            onSelect = { update(template.copy(lockBehavior = it)) },
+                            label = { lockBehaviorLabel(it) },
+                        )
                     }
                 }
             }
@@ -538,12 +543,12 @@ fun TemplateEditorScreen(
 }
 
 @Composable
-private fun secretModeLabel(mode: SecretMode): String =
+private fun unlockModeLabel(mode: UnlockMode): String =
     stringResource(
         when (mode) {
-            SecretMode.SYSTEM -> R.string.templates_secret_mode_system
-            SecretMode.CUSTOM -> R.string.templates_secret_mode_custom
-            SecretMode.BOTH -> R.string.templates_secret_mode_both
+            UnlockMode.BOTH -> R.string.templates_unlock_mode_both
+            UnlockMode.SECRET_ONLY -> R.string.templates_unlock_mode_secret_only
+            UnlockMode.BIOMETRIC_ONLY -> R.string.templates_unlock_mode_biometric_only
         },
     )
 

@@ -14,9 +14,9 @@ import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import eu.hxreborn.biometricapplock.prefs.Prefs
-import eu.hxreborn.biometricapplock.prefs.SecretMode
 import eu.hxreborn.biometricapplock.prefs.SecretType
 import eu.hxreborn.biometricapplock.prefs.Template
+import eu.hxreborn.biometricapplock.prefs.UnlockMode
 import eu.hxreborn.biometricapplock.ui.screen.SecretPrompt
 import eu.hxreborn.biometricapplock.util.METHODS_ALL
 import eu.hxreborn.biometricapplock.util.METHOD_BIOMETRIC
@@ -127,9 +127,9 @@ open class BiometricAuthActivity : ComponentActivity() {
         // an unusable per-app policy keeps the app locked, never widens to the global one
         val methods = forceMethods ?: (packageKey?.let(::appMethods) ?: globalMethods())
         val template = templateForTarget()
-        val useSystem = template.secretMode != SecretMode.CUSTOM
+        val useSystem = template.unlockMode != UnlockMode.SECRET_ONLY
         val hasSecret =
-            template.secretMode != SecretMode.SYSTEM &&
+            template.unlockMode != UnlockMode.BIOMETRIC_ONLY &&
                 template.secretType != SecretType.NONE &&
                 template.secretHash != null
         if (!useSystem) {
@@ -156,8 +156,7 @@ open class BiometricAuthActivity : ComponentActivity() {
 
         val cancellation = CancellationSignal()
 
-        val requireConfirmation =
-            App.from(this).prefsRepository.read(Prefs.UNLOCK_REQUIRE_CONFIRMATION)
+        val requireConfirmation = template.requireConfirmation
 
         // Run the custom MIUI face path when:
         //   - Device is Xiaomi or POCO (POCO is a Xiaomi sub-brand with the same face service)
