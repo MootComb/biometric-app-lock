@@ -15,6 +15,8 @@ data class AppOverrides(
     val templateId: String? = null,
     val protectHide: Boolean? = null,
     val protectHideLauncher: Boolean? = null,
+    val protectClearData: Boolean? = null,
+    val protectForceStop: Boolean? = null,
 )
 
 data class RecentActivity(
@@ -66,6 +68,10 @@ class AppOverridesRepository(
 
     private fun protectHideLauncherKey(pkg: String) = "app_override:$pkg:protect_hide_launcher"
 
+    private fun protectClearDataKey(pkg: String) = "app_override:$pkg:protect_clear_data"
+
+    private fun protectForceStopKey(pkg: String) = "app_override:$pkg:protect_force_stop"
+
     private fun recentsKey(pkg: String) = "recents:$pkg"
 
     private fun prefix(pkg: String) = "app_override:$pkg:"
@@ -80,6 +86,8 @@ class AppOverridesRepository(
             templateId = local.getString(templateIdKey(pkg), null)?.takeIf { it.isNotEmpty() },
             protectHide = local.getBooleanOrNull(protectHideKey(pkg)),
             protectHideLauncher = local.getBooleanOrNull(protectHideLauncherKey(pkg)),
+            protectClearData = local.getBooleanOrNull(protectClearDataKey(pkg)),
+            protectForceStop = local.getBooleanOrNull(protectForceStopKey(pkg)),
         )
 
     fun authMethods(pkg: String): Int? = local.getIntOrNull(authMethodsKey(pkg))
@@ -143,7 +151,6 @@ class AppOverridesRepository(
         mask: Int?,
     ) {
         val key = authMethodsKey(pkg)
-        // module-process only, the hook never reads it
         local.edit { if (mask == null) remove(key) else putInt(key, mask) }
     }
 
@@ -203,6 +210,22 @@ class AppOverridesRepository(
         editLocalAndRemote { if (enabled == null) remove(key) else putBoolean(key, enabled) }
     }
 
+    fun setProtectClearData(
+        pkg: String,
+        enabled: Boolean?,
+    ) {
+        val key = protectClearDataKey(pkg)
+        editLocalAndRemote { if (enabled == null) remove(key) else putBoolean(key, enabled) }
+    }
+
+    fun setProtectForceStop(
+        pkg: String,
+        enabled: Boolean?,
+    ) {
+        val key = protectForceStopKey(pkg)
+        editLocalAndRemote { if (enabled == null) remove(key) else putBoolean(key, enabled) }
+    }
+
     fun reset(pkg: String) =
         editLocalAndRemote {
             remove(relockKey(pkg))
@@ -211,6 +234,8 @@ class AppOverridesRepository(
             remove(templateIdKey(pkg))
             remove(protectHideKey(pkg))
             remove(protectHideLauncherKey(pkg))
+            remove(protectClearDataKey(pkg))
+            remove(protectForceStopKey(pkg))
         }
 
     fun prune(installedPackageKeys: Set<String>) {
@@ -218,7 +243,6 @@ class AppOverridesRepository(
         val overrideKeys =
             keys.filter { key ->
                 if (!key.startsWith("app_override:")) return@filter false
-                // app_override:pkg:userId:suffix
                 val pkgPart = key.removePrefix("app_override:")
                 val firstColon = pkgPart.indexOf(':')
                 if (firstColon == -1) return@filter false

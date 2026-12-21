@@ -24,6 +24,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Apps
+import androidx.compose.material.icons.outlined.Block
+import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Dialpad
 import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Screenshot
@@ -336,6 +338,42 @@ fun AppDetailScreen(
                     checked = overrides.protectHideLauncher ?: templateProtectHideLauncher,
                     onCheckedChange = {
                         app.appOverridesRepository.setProtectHideLauncher(packageKey, it)
+                    },
+                    position = SectionPosition.Middle,
+                )
+            }
+
+            item {
+                val templateProtectClearData =
+                    overrides.templateId
+                        ?.let { id -> templates.firstOrNull { it.id == id }?.protectClearData }
+                        ?: templates.firstOrNull { it.id == defaultTemplateId }?.protectClearData
+                        ?: false
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.DeleteSweep,
+                    title = stringResource(R.string.app_detail_protect_clear_data_title),
+                    summary = stringResource(R.string.app_detail_protect_clear_data_summary),
+                    checked = overrides.protectClearData ?: templateProtectClearData,
+                    onCheckedChange = {
+                        app.appOverridesRepository.setProtectClearData(packageKey, it)
+                    },
+                    position = SectionPosition.Middle,
+                )
+            }
+
+            item {
+                val templateProtectForceStop =
+                    overrides.templateId
+                        ?.let { id -> templates.firstOrNull { it.id == id }?.protectForceStop }
+                        ?: templates.firstOrNull { it.id == defaultTemplateId }?.protectForceStop
+                        ?: false
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.Block,
+                    title = stringResource(R.string.app_detail_protect_force_stop_title),
+                    summary = stringResource(R.string.app_detail_protect_force_stop_summary),
+                    checked = overrides.protectForceStop ?: templateProtectForceStop,
+                    onCheckedChange = {
+                        app.appOverridesRepository.setProtectForceStop(packageKey, it)
                     },
                     position = SectionPosition.Middle,
                 )

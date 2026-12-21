@@ -394,4 +394,18 @@
     <string name="templates_unlock_mode_both">Password and biometric</string>
     <string name="templates_unlock_mode_secret_only">Password only</string>
     <string name="templates_unlock_mode_biometric_only">Biometric only</string>
+
+    <string name="unlock_method_title">Unlock method</string>
+    <string name="unlock_method_system">System</string>
+    <string name="unlock_method_custom">Custom</string>
+    <string name="unlock_method_both">Both</string>
+    <string name="unlock_mode_title">Unlock mode</string>
+    <string name="unlock_mode_password_and_biometric">Password and biometric</string>
+    <string name="unlock_mode_password_only">Password only</string>
+    <string name="unlock_mode_biometric_only">Biometric only</string>
+    <string name="templates_unlock_score_title">Unlock score</string>
+    <string name="app_detail_protect_clear_data_title">Protect from clear data</string>
+    <string name="app_detail_protect_clear_data_summary">Block clearing app data</string>
+    <string name="app_detail_protect_force_stop_title">Protect from force-stop</string>
+    <string name="app_detail_protect_force_stop_summary">Block force-stop attempts</string>
 </resources>

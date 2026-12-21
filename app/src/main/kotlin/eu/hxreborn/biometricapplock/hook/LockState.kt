@@ -1,4 +1,3 @@
-
 package eu.hxreborn.biometricapplock.hook
 
 import android.content.Context
@@ -36,17 +35,12 @@ private fun packageKey(
     userId: Int?,
 ): String = "$pkg:$userId"
 
-// pkg:userId being surfaced from recents on this thread with a posted auth already covering it
 internal val recentsSurfaceKey = ThreadLocal<String?>()
 
-// pkg:userId -> elapsedRealtime of last interaction, present only while that pkg is unlocked
 private val unlockedMap = ConcurrentHashMap<String, Long>()
 
-// unlocked packages that have not reached the foreground yet. a transition while one is pending is
-// the resumed launch on its way in, not the user leaving, so it must not relock
 private val awaitingForeground = ConcurrentHashMap.newKeySet<String>()
 
-// bounds the exemption in case the resumed launch never lands
 private const val AWAITING_FOREGROUND_TTL_MS = 10_000L
 
 internal val unlockedPackages: Set<String>
@@ -66,8 +60,6 @@ internal fun isUnlocked(
     return SystemClock.elapsedRealtime() - ts < delay * 1000L
 }
 
-// the grant is keyed by the authed intent action, not by package, so one prompt can't cover both
-// an install and an uninstall. the short TTL spans the installer's internal navigation only
 private const val SYSTEM_HANDLER_GRANT_TTL_MS = 10_000L
 
 @Volatile
@@ -83,7 +75,6 @@ internal fun grantSystemHandler(action: String?) {
 
 internal fun isSystemHandler(pkg: String): Boolean = pkg in cachedSystemActionHandlers
 
-// a null or unclassified action inherits the current grant
 internal fun isSystemHandlerGrantFresh(action: String?): Boolean {
     val now = SystemClock.elapsedRealtime()
     if (now - systemHandlerGrantedAt >= SYSTEM_HANDLER_GRANT_TTL_MS) return false
@@ -96,7 +87,6 @@ internal fun isSystemHandlerGrantFresh(action: String?): Boolean {
     }
 }
 
-// hidden AOSP actions PackageInstallerService fires when a session needs user confirmation
 private const val ACTION_CONFIRM_INSTALL = "android.content.pm.action.CONFIRM_INSTALL"
 
 private const val ACTION_CONFIRM_PRE_APPROVAL = "android.content.pm.action.CONFIRM_PRE_APPROVAL"
@@ -110,8 +100,6 @@ private fun isInstallAction(action: String): Boolean =
 private fun isUninstallAction(action: String): Boolean =
     action == Intent.ACTION_DELETE || action == Intent.ACTION_UNINSTALL_PACKAGE
 
-// install and uninstall dialogs often share one package, so the package alone can't say which
-// toggle applies. an unidentified action could be either, so honor both
 internal fun shouldInterceptSystemHandler(action: String?): Boolean =
     when {
         action != null && isInstallAction(action) -> globalRequireBiometricInstall
@@ -166,7 +154,6 @@ internal fun addUnlocked(
     refreshSecureSurfaces()
 }
 
-// the unlocked app reached the foreground, so the next transition away from it relocks normally
 internal fun markForegrounded(
     pkg: String,
     userId: Int,
@@ -278,7 +265,6 @@ internal fun relockOtherPackages(
     if (changed) refreshSecureSurfaces()
 }
 
-// relocks every unlocked package whose delay elapsed and reports how many got dropped
 internal fun relockElapsedUnlocks(): Int {
     val now = SystemClock.elapsedRealtime()
     var relocked = 0
@@ -292,8 +278,6 @@ internal fun relockElapsedUnlocks(): Int {
     if (relocked > 0) refreshSecureSurfaces()
     return relocked
 }
-
-// prefs cache are loaded once at boot, read-only in hook interceptors
 
 @Volatile
 private var globalRelockDelaySeconds: Int = 0
@@ -322,7 +306,12 @@ private var globalRequireBiometricInstall: Boolean = false
 @Volatile
 private var globalRequireBiometricUninstall: Boolean = false
 
-// kept so the uninstall grant timestamp can be re-read on demand, not via the prefs listener
+@Volatile
+private var globalRequireConfirmation: Boolean = false
+
+@Volatile
+private var globalOpaquePrompt: Boolean = false
+
 @Volatile
 internal var hookPrefs: SharedPreferences? = null
 
@@ -339,6 +328,10 @@ private val appLockListedOnly = ConcurrentHashMap.newKeySet<String>()
 private val appProtectHideOverrides = ConcurrentHashMap<String, Boolean>()
 
 private val appProtectHideLauncherOverrides = ConcurrentHashMap<String, Boolean>()
+
+private val appProtectClearDataOverrides = ConcurrentHashMap<String, Boolean>()
+
+private val appProtectForceStopOverrides = ConcurrentHashMap<String, Boolean>()
 
 private val appTemplateIds = ConcurrentHashMap<String, String>()
 
@@ -389,7 +382,6 @@ internal fun isActivityExempt(
 ): Boolean {
     val key = packageKey(pkg, userId)
     val listed = appListedActivities[key] ?: return false
-    // an unresolved name never proves exemption in either mode
     if (className == null && targetActivity == null) return false
     val inList =
         (className != null && className in listed) ||
@@ -405,18 +397,25 @@ internal fun shouldProtectUninstall(
 internal fun shouldProtectClearData(
     pkg: String,
     userId: Int,
-): Boolean = templateFor(pkg, userId).protectClearData
+): Boolean =
+    appProtectClearDataOverrides["$pkg:$userId"]
+        ?: appProtectClearDataOverrides[pkg]
+        ?: templateFor(pkg, userId).protectClearData
 
 internal fun shouldProtectForceStop(
     pkg: String,
     userId: Int,
-): Boolean = templateFor(pkg, userId).protectForceStop
+): Boolean =
+    appProtectForceStopOverrides["$pkg:$userId"]
+        ?: appProtectForceStopOverrides[pkg]
+        ?: templateFor(pkg, userId).protectForceStop
 
 internal fun shouldProtectHide(
     pkg: String,
     userId: Int,
 ): Boolean =
-    appProtectHideOverrides[packageKey(pkg, userId)]
+    appProtectHideOverrides["$pkg:$userId"]
+        ?: appProtectHideOverrides[pkg]
         ?: templateFor(pkg, userId).protectHide
 
 internal val BLACKLISTED_PACKAGES: Set<String> =
@@ -437,7 +436,8 @@ internal fun shouldProtectHideLauncher(
     pkg: String,
     userId: Int,
 ): Boolean =
-    appProtectHideLauncherOverrides[packageKey(pkg, userId)]
+    appProtectHideLauncherOverrides["$pkg:$userId"]
+        ?: appProtectHideLauncherOverrides[pkg]
         ?: templateFor(pkg, userId).protectHideLauncher
 
 internal fun shouldRelockOnScreenOff(): Boolean = globalRelockOnScreenOff
@@ -477,11 +477,15 @@ internal fun shouldPreventModuleUninstall(): Boolean = globalPreventModuleUninst
 internal fun shouldUseOpaqueUnlockPrompt(
     pkg: String,
     userId: Int,
-): Boolean = templateFor(pkg, userId).opaquePrompt
+): Boolean = templateFor(pkg, userId).opaquePrompt || globalOpaquePrompt
+
+internal fun shouldRequireConfirmation(
+    pkg: String,
+    userId: Int,
+): Boolean = templateFor(pkg, userId).requireConfirmation || globalRequireConfirmation
 
 internal fun requireBiometricForUninstall(): Boolean = globalRequireBiometricUninstall
 
-// wider than the launch window because the user reads the dialog before the deletion runs
 internal fun hasFreshUninstallDialogAuth(): Boolean {
     val stored = systemHandlerGrantedAction ?: return false
     if (!isUninstallAction(stored)) return false
@@ -495,13 +499,9 @@ internal fun hasFreshUninstallAuth(): Boolean {
     return System.currentTimeMillis() - ts < UNINSTALL_AUTH_GRANT_TTL_MS
 }
 
-// last successful resolution. PackageManager isn't up at onSystemServerStarting, so the boot call
-// comes back empty and the deferred refresh on the first launch intercept fills it in
 @Volatile
 private var cachedSystemActionHandlers: Set<String> = emptySet()
 
-// system_server context for PM access. atms hands out the same one ATMS uses, the ActivityThread
-// fallback covers the boot window before the first intercept captures atms
 private fun systemContext(): Context? {
     atmsRef?.let { atms ->
         runCatching { reflection?.contextField?.get(atms) as? Context }
@@ -515,9 +515,6 @@ private fun systemContext(): Context? {
     }.getOrNull()
 }
 
-// resolves the OS install/uninstall handler packages so the launch intercept covers their
-// dialogs. MATCH_SYSTEM_ONLY drops third-party installers the user invoked deliberately, and the
-// handler names differ per OEM so they are never hardcoded
 private fun resolveSystemActionHandlers(): Set<String> {
     val needsInstall = globalRequireBiometricInstall
     val needsUninstall = globalRequireBiometricUninstall
@@ -551,7 +548,6 @@ private fun resolveSystemActionHandlers(): Set<String> {
                 .forEach { handlers += it.activityInfo.packageName }
         }.onFailure { Logger.warn("uninstall handler resolve failed: ${it.message}") }
     }
-    // self-protection lives on the deletePackageX hook, never on the launch path
     handlers -= BiometricAuthActivity.MODULE_PACKAGE
     if (handlers.isNotEmpty()) cachedSystemActionHandlers = handlers
     return handlers
@@ -581,6 +577,8 @@ internal fun loadHookPrefs(prefs: SharedPreferences) {
     globalUseOpaqueUnlockPrompt = Prefs.USE_OPAQUE_UNLOCK_PROMPT.read(prefs)
     globalRequireBiometricInstall = Prefs.REQUIRE_BIOMETRIC_INSTALL.read(prefs)
     globalRequireBiometricUninstall = Prefs.REQUIRE_BIOMETRIC_UNINSTALL.read(prefs)
+    globalRequireConfirmation = Prefs.REQUIRE_CONFIRMATION_GLOBAL.read(prefs)
+    globalOpaquePrompt = Prefs.OPAQUE_PROMPT_GLOBAL.read(prefs)
     appRelockOverrides.clear()
     appBlockScreenshotsOverrides.clear()
     appListedActivities.clear()
@@ -588,6 +586,8 @@ internal fun loadHookPrefs(prefs: SharedPreferences) {
     appTemplateIds.clear()
     appProtectHideOverrides.clear()
     appProtectHideLauncherOverrides.clear()
+    appProtectClearDataOverrides.clear()
+    appProtectForceStopOverrides.clear()
     templatesById.clear()
     prefs.all.keys.forEach { key ->
         if (!key.startsWith("app_override:")) return@forEach
@@ -637,6 +637,18 @@ internal fun loadHookPrefs(prefs: SharedPreferences) {
                     key.removePrefix("app_override:").removeSuffix(":protect_hide_launcher")
                 appProtectHideLauncherOverrides[pkgKey] = prefs.getBoolean(key, false)
             }
+
+            key.endsWith(":protect_clear_data") -> {
+                val pkgKey =
+                    key.removePrefix("app_override:").removeSuffix(":protect_clear_data")
+                appProtectClearDataOverrides[pkgKey] = prefs.getBoolean(key, false)
+            }
+
+            key.endsWith(":protect_force_stop") -> {
+                val pkgKey =
+                    key.removePrefix("app_override:").removeSuffix(":protect_force_stop")
+                appProtectForceStopOverrides[pkgKey] = prefs.getBoolean(key, false)
+            }
         }
     }
     defaultTemplateId = Prefs.DEFAULT_TEMPLATE_ID.read(prefs)
@@ -654,10 +666,14 @@ internal fun loadHookPrefs(prefs: SharedPreferences) {
             "opaquePrompt=$globalUseOpaqueUnlockPrompt " +
             "reqInstall=$globalRequireBiometricInstall " +
             "reqUninstall=$globalRequireBiometricUninstall " +
+            "reqConfirm=$globalRequireConfirmation " +
+            "opaqueGlobal=$globalOpaquePrompt " +
             "systemHandlers=${systemHandlers.size} " +
             "relockOverrides=${appRelockOverrides.size} " +
             "blockOverrides=${appBlockScreenshotsOverrides.size} " +
             "activityOverrides=${appListedActivities.size} " +
-            "lockListedOnly=${appLockListedOnly.size}"
+            "lockListedOnly=${appLockListedOnly.size} " +
+            "clearDataOverrides=${appProtectClearDataOverrides.size} " +
+            "forceStopOverrides=${appProtectForceStopOverrides.size}"
     }
 }

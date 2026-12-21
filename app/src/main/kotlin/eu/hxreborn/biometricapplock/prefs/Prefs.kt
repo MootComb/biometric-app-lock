@@ -14,31 +14,20 @@ object Prefs {
     val BLOCK_SCREENSHOTS = BoolPref("block_screenshots", false)
     val HIDE_NOTIFICATION_CONTENT = BoolPref("hide_notification_content", false)
     val UNLOCK_REQUIRE_CONFIRMATION = BoolPref("unlock_require_confirmation", false)
-
-    // METHOD_* mask the unlock prompt offers for apps with no per-app override
     val UNLOCK_METHODS = IntPref("unlock_methods", METHODS_DEFAULT)
-
-    // compat fallback for OEMs (e.g. HyperOS) where the translucent prompt loses focus and
-    // self-cancels. AOSP is fine with translucent, so this stays off by default
+    val UNLOCK_MODE = StringPref("unlock_mode", "SYSTEM")
+    val UNLOCK_MODE_GLOBAL = StringPref("unlock_mode_global", "PASSWORD_AND_BIOMETRIC")
+    val REQUIRE_CONFIRMATION_GLOBAL = BoolPref("require_confirmation_global", false)
+    val OPAQUE_PROMPT_GLOBAL = BoolPref("opaque_prompt_global", false)
     val USE_OPAQUE_UNLOCK_PROMPT = BoolPref("use_opaque_unlock_prompt", false)
     val PREVENT_MODULE_UNINSTALL = BoolPref("prevent_module_uninstall", false)
     val SELF_LOCK = BoolPref("self_lock", false)
     val SELF_LOCK_METHODS = IntPref("self_lock_methods", METHODS_DEFAULT)
-
-    // require biometric before the system install/uninstall dialogs, regardless of which app or
-    // source started the action. uninstall is also backstopped at the binder delete path
     val REQUIRE_BIOMETRIC_INSTALL = BoolPref("require_biometric_install", false)
     val REQUIRE_BIOMETRIC_UNINSTALL = BoolPref("require_biometric_uninstall", false)
-
-    // wall-clock millis the prompt writes after a successful uninstall auth. any value within the
-    // last 60s counts as a fresh grant, so the user authenticates once and the retry proceeds
     val UNINSTALL_AUTH_GRANT_MS = LongPref("uninstall_auth_grant_ms", 0L)
-
-    // hook reads this to gauge cache staleness
     val LAST_REMOTE_WRITE = LongPref("_last_remote_write", 0L)
-
     val FLOATING_NAV_BAR = BoolPref("floating_nav_bar", true)
-
     val AUTO_CHECK_UPDATE = BoolPref("auto_check_update", true)
     val LAST_UPDATE_CHECK_MS = LongPref("last_update_check_ms", 0L)
     val LAST_RELEASE_JSON = StringPref("last_release_json", "")
@@ -86,6 +75,10 @@ object Prefs {
             HIDE_NOTIFICATION_CONTENT,
             UNLOCK_REQUIRE_CONFIRMATION,
             UNLOCK_METHODS,
+            UNLOCK_MODE,
+            UNLOCK_MODE_GLOBAL,
+            REQUIRE_CONFIRMATION_GLOBAL,
+            OPAQUE_PROMPT_GLOBAL,
             USE_OPAQUE_UNLOCK_PROMPT,
             PREVENT_MODULE_UNINSTALL,
             SELF_LOCK,

@@ -19,7 +19,6 @@ import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.DeleteSweep
 import androidx.compose.material.icons.outlined.Dialpad
-import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Screenshot
 import androidx.compose.material.icons.outlined.Timer
@@ -52,9 +51,9 @@ import androidx.compose.ui.window.Dialog
 import eu.hxreborn.biometricapplock.App
 import eu.hxreborn.biometricapplock.R
 import eu.hxreborn.biometricapplock.prefs.LockBehavior
-import eu.hxreborn.biometricapplock.prefs.Prefs
 import eu.hxreborn.biometricapplock.prefs.SecretType
 import eu.hxreborn.biometricapplock.prefs.Template
+import eu.hxreborn.biometricapplock.prefs.UnlockMode
 import eu.hxreborn.biometricapplock.ui.component.BackButton
 import eu.hxreborn.biometricapplock.ui.component.ChoiceButtonGroup
 import eu.hxreborn.biometricapplock.ui.component.SectionCard
@@ -98,6 +97,7 @@ fun TemplateEditorScreen(
                 secretType = template.secretType,
                 minLength = minLength,
                 maxLength = maxLength,
+                patternSize = template.patternSize,
                 onConfirm = { secret ->
                     val salt = SecretHasher.randomSalt()
                     val hash = SecretHasher.hash(secret, salt)
@@ -197,6 +197,58 @@ fun TemplateEditorScreen(
                 )
             }
 
+            item { SettingsSectionHeader(title = stringResource(R.string.templates_section_behavior)) }
+            item {
+                SectionCard(position = SectionPosition.Top) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    Tokens.PreferenceRowHorizontalPadding,
+                                    Tokens.PreferenceRowVerticalPadding,
+                                ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.templates_lock_behavior_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        ChoiceButtonGroup(
+                            options = LockBehavior.entries,
+                            selected = template.lockBehavior,
+                            onSelect = { update(template.copy(lockBehavior = it)) },
+                            label = { lockBehaviorLabel(it) },
+                        )
+                    }
+                }
+            }
+            item {
+                SectionCard(position = SectionPosition.Middle) {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    Tokens.PreferenceRowHorizontalPadding,
+                                    Tokens.PreferenceRowVerticalPadding,
+                                ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.templates_unlock_score_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        ChoiceButtonGroup(
+                            options = listOf(0, 1, 2, 3),
+                            selected = template.unlockScore,
+                            onSelect = { update(template.copy(unlockScore = it)) },
+                            label = { it.toString() },
+                        )
+                    }
+                }
+            }
+
             item { SettingsSectionHeader(title = stringResource(R.string.settings_protection)) }
             item {
                 SwitchPreferenceRow(
@@ -282,97 +334,124 @@ fun TemplateEditorScreen(
                                 ),
                     ) {
                         Text(
-                            text = stringResource(R.string.templates_secret_title),
+                            text = stringResource(R.string.templates_unlock_mode_title),
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurface,
                         )
                         ChoiceButtonGroup(
-                            options = SecretType.entries,
-                            selected = template.secretType,
-                            onSelect = { newType ->
-                                val reset =
-                                    if (newType != template.secretType) {
-                                        template.copy(
-                                            secretType = newType,
-                                            secretHash = null,
-                                            secretSalt = null,
-                                        )
-                                    } else {
-                                        template.copy(secretType = newType)
-                                    }
-                                update(reset)
-                            },
-                            label = { secretTypeLabel(it) },
+                            options = UnlockMode.entries,
+                            selected = template.unlockMode,
+                            onSelect = { update(template.copy(unlockMode = it)) },
+                            label = { unlockModeLabel(it) },
                         )
-                        if (template.secretType != SecretType.SYSTEM) {
-                            Spacer(Modifier.height(Tokens.SpacingSm))
+                    }
+                }
+            }
+            if (template.unlockMode != UnlockMode.SYSTEM) {
+                item {
+                    SectionCard(position = SectionPosition.Middle) {
+                        Column(
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(
+                                        Tokens.PreferenceRowHorizontalPadding,
+                                        Tokens.PreferenceRowVerticalPadding,
+                                    ),
+                        ) {
                             Text(
-                                text =
-                                    if (template.secretHash != null) {
-                                        stringResource(R.string.templates_secret_set)
-                                    } else {
-                                        stringResource(R.string.templates_secret_not_set)
-                                    },
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                text = stringResource(R.string.templates_secret_title),
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurface,
                             )
-                            Spacer(Modifier.height(Tokens.SpacingSm))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(Tokens.SpacingSm),
-                            ) {
-                                TextButton(onClick = { showSecretDialog = true }) {
-                                    Text(
-                                        stringResource(
-                                            if (template.secretHash != null) {
-                                                R.string.templates_secret_change
-                                            } else {
-                                                R.string.templates_secret_set_action
-                                            },
-                                        ),
-                                    )
-                                }
-                                if (template.secretHash != null) {
-                                    TextButton(
-                                        onClick = {
-                                            update(
-                                                template.copy(
-                                                    secretHash = null,
-                                                    secretSalt = null,
-                                                ),
+                            ChoiceButtonGroup(
+                                options = SecretType.entries,
+                                selected = template.secretType,
+                                onSelect = { newType ->
+                                    val reset =
+                                        if (newType != template.secretType) {
+                                            template.copy(
+                                                secretType = newType,
+                                                secretHash = null,
+                                                secretSalt = null,
                                             )
+                                        } else {
+                                            template.copy(secretType = newType)
+                                        }
+                                    update(reset)
+                                },
+                                label = { secretTypeLabel(it) },
+                            )
+                            if (template.secretType != SecretType.SYSTEM) {
+                                Spacer(Modifier.height(Tokens.SpacingSm))
+                                Text(
+                                    text =
+                                        if (template.secretHash != null) {
+                                            stringResource(R.string.templates_secret_set)
+                                        } else {
+                                            stringResource(R.string.templates_secret_not_set)
                                         },
-                                    ) {
-                                        Text(stringResource(R.string.templates_secret_clear))
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                Spacer(Modifier.height(Tokens.SpacingSm))
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(Tokens.SpacingSm),
+                                ) {
+                                    TextButton(onClick = { showSecretDialog = true }) {
+                                        Text(
+                                            stringResource(
+                                                if (template.secretHash != null) {
+                                                    R.string.templates_secret_change
+                                                } else {
+                                                    R.string.templates_secret_set_action
+                                                },
+                                            ),
+                                        )
+                                    }
+                                    if (template.secretHash != null) {
+                                        TextButton(
+                                            onClick = {
+                                                update(
+                                                    template.copy(
+                                                        secretHash = null,
+                                                        secretSalt = null,
+                                                    ),
+                                                )
+                                            },
+                                        ) {
+                                            Text(stringResource(R.string.templates_secret_clear))
+                                        }
                                     }
                                 }
                             }
-                        }
-                        if (template.secretType == SecretType.PIN) {
-                            Spacer(Modifier.height(Tokens.SpacingSm))
-                            Text(
-                                text = stringResource(R.string.templates_pin_length_title),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            ChoiceButtonGroup(
-                                options = listOf(4, 6, 8, 12),
-                                selected = template.pinLength,
-                                onSelect = { update(template.copy(pinLength = it)) },
-                                label = { it.toString() },
-                            )
-                        }
-                        if (template.secretType == SecretType.PATTERN) {
-                            Spacer(Modifier.height(Tokens.SpacingSm))
-                            Text(
-                                text = stringResource(R.string.templates_pattern_size_title),
-                                style = MaterialTheme.typography.bodyMedium,
-                            )
-                            ChoiceButtonGroup(
-                                options = listOf(3, 4, 5, 6),
-                                selected = template.patternSize,
-                                onSelect = { update(template.copy(patternSize = it)) },
-                                label = { "$it" + "x" + "$it" },
-                            )
+                            if (template.secretType == SecretType.PIN) {
+                                Spacer(Modifier.height(Tokens.SpacingSm))
+                                Text(
+                                    text = stringResource(R.string.templates_pin_length_title),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                ChoiceButtonGroup(
+                                    options = listOf(4, 6, 8, 12),
+                                    selected = template.pinLength,
+                                    onSelect = { update(template.copy(pinLength = it)) },
+                                    label = { it.toString() },
+                                )
+                            }
+                            if (template.secretType == SecretType.PATTERN) {
+                                Spacer(Modifier.height(Tokens.SpacingSm))
+                                Text(
+                                    text = stringResource(R.string.templates_pattern_size_title),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                ChoiceButtonGroup(
+                                    options = listOf(3, 4, 5, 6),
+                                    selected = template.patternSize,
+                                    onSelect = { update(template.copy(patternSize = it)) },
+                                    label = { "$it" + "x" + "$it" },
+                                )
+                            }
                         }
                     }
                 }
@@ -396,33 +475,6 @@ fun TemplateEditorScreen(
                     onCheckedChange = { update(template.copy(opaquePrompt = it)) },
                     position = SectionPosition.Bottom,
                 )
-            }
-
-            item { SettingsSectionHeader(title = stringResource(R.string.templates_section_behavior)) }
-            item {
-                SectionCard {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    Tokens.PreferenceRowHorizontalPadding,
-                                    Tokens.PreferenceRowVerticalPadding,
-                                ),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.templates_lock_behavior_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        ChoiceButtonGroup(
-                            options = LockBehavior.entries,
-                            selected = template.lockBehavior,
-                            onSelect = { update(template.copy(lockBehavior = it)) },
-                            label = { lockBehaviorLabel(it) },
-                        )
-                    }
-                }
             }
 
             item { SettingsSectionHeader(title = stringResource(R.string.templates_section_wifi)) }
@@ -517,5 +569,15 @@ private fun lockBehaviorLabel(behavior: LockBehavior): String =
             LockBehavior.ONLY_THIS -> R.string.templates_behavior_only_this
             LockBehavior.SAME_TEMPLATE -> R.string.templates_behavior_same_template
             LockBehavior.ALL -> R.string.templates_behavior_all
+        },
+    )
+
+@Composable
+private fun unlockModeLabel(mode: UnlockMode): String =
+    stringResource(
+        when (mode) {
+            UnlockMode.SYSTEM -> R.string.unlock_method_system
+            UnlockMode.CUSTOM -> R.string.unlock_method_custom
+            UnlockMode.BOTH -> R.string.unlock_method_both
         },
     )

@@ -59,7 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.MediumFlexibleTopAppBar
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -118,6 +117,10 @@ import eu.hxreborn.biometricapplock.util.withCredential
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import java.io.File
+
+private const val MODE_PASSWORD_AND_BIOMETRIC = "PASSWORD_AND_BIOMETRIC"
+private const val MODE_PASSWORD_ONLY = "PASSWORD_ONLY"
+private const val MODE_BIOMETRIC_ONLY = "BIOMETRIC_ONLY"
 
 @Composable
 fun SettingsScreen(
@@ -264,6 +267,7 @@ fun SettingsScreen(
 
     val showDotIndicator = cachedAvailable?.latestVersion?.let { it != prefs.lastDismissedAvailableVersion } == true
     val save: (BoolPref, Boolean) -> Unit = { pref, value -> app.prefsRepository.save(pref, value) }
+    val unlockModeGlobal = prefs.unlockModeGlobal
 
     Scaffold(
         modifier = Modifier.fillMaxSize().nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -328,39 +332,38 @@ fun SettingsScreen(
 
             item { SettingsSectionHeader(title = stringResource(R.string.settings_unlock_prompt)) }
             item {
-                val choice = biometricChoice(unlockMethods)
                 ChoicePreferenceRow(
                     icon = Icons.Outlined.Fingerprint,
-                    title = stringResource(R.string.unlock_biometrics_title),
-                    summary = biometricChoiceSummary(choice),
-                    options = biometricChoices,
-                    selected = choice,
-                    onSelect = { app.prefsRepository.save(Prefs.UNLOCK_METHODS, withBiometricChoice(unlockMethods, it)) },
-                    label = { biometricChoiceLabel(it) },
+                    title = stringResource(R.string.unlock_mode_title),
+                    summary = null,
+                    options = listOf(MODE_PASSWORD_AND_BIOMETRIC, MODE_PASSWORD_ONLY, MODE_BIOMETRIC_ONLY),
+                    selected = unlockModeGlobal,
+                    onSelect = { app.prefsRepository.save(Prefs.UNLOCK_MODE_GLOBAL, it) },
+                    label = { unlockModeGlobalLabel(it) },
                     position = SectionPosition.Top,
                 )
             }
-            item {
-                SwitchPreferenceRow(
-                    icon = Icons.Outlined.Dialpad,
-                    title = stringResource(R.string.unlock_screen_lock_title),
-                    summary =
-                        stringResource(
-                            if (credentialAvailable) R.string.unlock_screen_lock_summary else R.string.unlock_screen_lock_unset,
-                        ),
-                    checked = unlockMethods and METHOD_CREDENTIAL != 0,
-                    onCheckedChange = { app.prefsRepository.save(Prefs.UNLOCK_METHODS, withCredential(unlockMethods, it)) },
-                    position = SectionPosition.Middle,
-                    switchEnabled = unlockCredentialToggleable,
-                )
+            if (unlockModeGlobal != MODE_BIOMETRIC_ONLY) {
+                item {
+                    ChoicePreferenceRow(
+                        icon = Icons.Outlined.Tune,
+                        title = stringResource(R.string.unlock_method_title),
+                        summary = null,
+                        options = listOf("SYSTEM", "CUSTOM", "BOTH"),
+                        selected = prefs.unlockMode,
+                        onSelect = { app.prefsRepository.save(Prefs.UNLOCK_MODE, it) },
+                        label = { unlockMethodLabel(it) },
+                        position = SectionPosition.Middle,
+                    )
+                }
             }
             item {
                 SwitchPreferenceRow(
                     icon = Icons.Outlined.TouchApp,
                     title = stringResource(R.string.settings_unlock_confirmation_title),
                     summary = stringResource(R.string.settings_unlock_confirmation_summary),
-                    checked = prefs.unlockRequireConfirmation,
-                    onCheckedChange = { save(Prefs.UNLOCK_REQUIRE_CONFIRMATION, it) },
+                    checked = prefs.requireConfirmationGlobal,
+                    onCheckedChange = { save(Prefs.REQUIRE_CONFIRMATION_GLOBAL, it) },
                     position = SectionPosition.Middle,
                 )
             }
@@ -369,8 +372,8 @@ fun SettingsScreen(
                     icon = Icons.Outlined.Build,
                     title = stringResource(R.string.settings_opaque_unlock_prompt_title),
                     summary = stringResource(R.string.settings_opaque_unlock_prompt_summary),
-                    checked = prefs.useOpaqueUnlockPrompt,
-                    onCheckedChange = { save(Prefs.USE_OPAQUE_UNLOCK_PROMPT, it) },
+                    checked = prefs.opaquePromptGlobal,
+                    onCheckedChange = { save(Prefs.OPAQUE_PROMPT_GLOBAL, it) },
                     position = SectionPosition.Bottom,
                 )
             }
@@ -595,6 +598,18 @@ fun SettingsScreen(
                 }
             }
 
+            item { Spacer(Modifier.height(Tokens.SectionHeaderTopPadding)) }
+            item {
+                PreferenceRow(
+                    icon = Icons.Outlined.Info,
+                    title = stringResource(R.string.settings_about_entry),
+                    summary = stringResource(R.string.settings_about_entry_summary, BuildConfig.VERSION_NAME),
+                    position = SectionPosition.Single,
+                    onClick = onNavigateToAbout,
+                    trailing = { Chevron() },
+                )
+            }
+
             item { SettingsSectionHeader(title = stringResource(R.string.settings_updates)) }
             item {
                 PreferenceRow(
@@ -625,18 +640,6 @@ fun SettingsScreen(
                     position = SectionPosition.Bottom,
                 )
             }
-
-            item { Spacer(Modifier.height(Tokens.SectionHeaderTopPadding)) }
-            item {
-                PreferenceRow(
-                    icon = Icons.Outlined.Info,
-                    title = stringResource(R.string.settings_about_entry),
-                    summary = stringResource(R.string.settings_about_entry_summary, BuildConfig.VERSION_NAME),
-                    position = SectionPosition.Single,
-                    onClick = onNavigateToAbout,
-                    trailing = { Chevron() },
-                )
-            }
         }
     }
 }
@@ -650,43 +653,32 @@ private fun themeModeLabel(mode: ThemeMode): String =
     }
 
 @Composable
+private fun unlockModeGlobalLabel(mode: String): String =
+    stringResource(
+        when (mode) {
+            MODE_PASSWORD_ONLY -> R.string.unlock_mode_password_only
+            MODE_BIOMETRIC_ONLY -> R.string.unlock_mode_biometric_only
+            else -> R.string.unlock_mode_password_and_biometric
+        },
+    )
+
+@Composable
+private fun unlockMethodLabel(mode: String): String =
+    stringResource(
+        when (mode) {
+            "CUSTOM" -> R.string.unlock_method_custom
+            "BOTH" -> R.string.unlock_method_both
+            else -> R.string.unlock_method_system
+        },
+    )
+
+@Composable
 private fun LockCommandTokenCard(
     token: String,
     onTokenChange: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val haptics = LocalHapticFeedback.current
-    val exportLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
-            runCatching {
-                context.contentResolver.openOutputStream(uri)?.use { out ->
-                    out.write(SettingsBackup.export(context).toByteArray())
-                }
-            }.onSuccess {
-                Toast.makeText(context, R.string.backup_saved, Toast.LENGTH_SHORT).show()
-            }.onFailure {
-                Toast.makeText(context, R.string.backup_save_failed, Toast.LENGTH_SHORT).show()
-            }
-        }
-    val importLauncher =
-        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri == null) return@rememberLauncherForActivityResult
-            val text =
-                runCatching {
-                    context.contentResolver
-                        .openInputStream(uri)
-                        ?.bufferedReader()
-                        ?.use { it.readText() }
-                }.getOrNull() ?: return@rememberLauncherForActivityResult
-            val result =
-                runCatching { SettingsBackup.import(context, text, BackupOptions()) }.getOrNull()
-            if (result != null) {
-                Toast.makeText(context, R.string.backup_restored, Toast.LENGTH_SHORT).show()
-            } else {
-                Toast.makeText(context, R.string.backup_restore_failed, Toast.LENGTH_SHORT).show()
-            }
-        }
     val clipboard = LocalClipboardManager.current
     var visible by rememberSaveable { mutableStateOf(false) }
     var draft by rememberSaveable { mutableStateOf(token) }

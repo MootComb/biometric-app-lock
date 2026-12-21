@@ -9,6 +9,8 @@ enum class LockBehavior { ONLY_THIS, SAME_TEMPLATE, ALL }
 
 enum class SecretType { SYSTEM, PIN, PASSWORD, PATTERN }
 
+enum class UnlockMode { SYSTEM, CUSTOM, BOTH }
+
 data class Template(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "Default",
@@ -20,6 +22,8 @@ data class Template(
     val requireConfirmation: Boolean = false,
     val opaquePrompt: Boolean = false,
     val unlockMethods: Int = METHODS_DEFAULT,
+    val unlockMode: UnlockMode = UnlockMode.SYSTEM,
+    val unlockScore: Int = 0,
     val lockBehavior: LockBehavior = LockBehavior.ONLY_THIS,
     val wifiSsids: List<String> = emptyList(),
     val secretType: SecretType = SecretType.SYSTEM,
@@ -45,6 +49,8 @@ data class Template(
             put("requireConfirmation", requireConfirmation)
             put("opaquePrompt", opaquePrompt)
             put("unlockMethods", unlockMethods)
+            put("unlockMode", unlockMode.name)
+            put("unlockScore", unlockScore)
             put("lockBehavior", lockBehavior.name)
             put("wifiSsids", JSONArray(wifiSsids))
             put("secretType", secretType.name)
@@ -80,6 +86,10 @@ data class Template(
                 requireConfirmation = obj.optBoolean("requireConfirmation", false),
                 opaquePrompt = obj.optBoolean("opaquePrompt", false),
                 unlockMethods = obj.optInt("unlockMethods", METHODS_DEFAULT),
+                unlockMode =
+                    runCatching { UnlockMode.valueOf(obj.optString("unlockMode", "SYSTEM")) }
+                        .getOrDefault(UnlockMode.SYSTEM),
+                unlockScore = obj.optInt("unlockScore", 0),
                 lockBehavior =
                     runCatching { LockBehavior.valueOf(obj.optString("lockBehavior", "ONLY_THIS")) }
                         .getOrDefault(LockBehavior.ONLY_THIS),
