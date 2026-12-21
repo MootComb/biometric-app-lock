@@ -599,7 +599,7 @@ fun SettingsScreen(
                             ),
                     horizontalArrangement = Arrangement.spacedBy(Tokens.SpacingSm),
                 ) {
-                    OutlinedButton(
+                    FilledTonalButton(
                         onClick = { exportLauncher.launch("biometric-app-lock-backup.json") },
                         modifier = Modifier.weight(1f),
                     ) {

@@ -990,10 +990,38 @@ private fun isCallerAllowedForHidden(
     return false
 }
 
+@Suppress("ktlint:standard:multiline-expression-wrapping")
+private fun pkgOfResolveInfo(item: Any?): String? =
+    try {
+        val ai = item?.javaClass?.getField("activityInfo")?.get(item)
+        val pkg = ai?.javaClass?.getField("packageName")?.get(ai) as? String
+        if (pkg != null) {
+            pkg
+        } else {
+            val method = runCatching {
+                item?.javaClass?.getMethod("getPackageName")?.invoke(item) as? String
+            }.getOrNull()
+            method
+        }
+    } catch (_: Throwable) {
+        null
+    }
+
+@Suppress("ktlint:standard:multiline-expression-wrapping")
 private fun pkgOfLauncherItem(item: Any?): String? =
     try {
         val ai = item?.javaClass?.getMethod("getActivityInfo")?.invoke(item)
-        ai?.javaClass?.getMethod("getPackageName")?.invoke(ai) as? String
+        if (ai != null) {
+            val field = runCatching {
+                ai.javaClass.getField("packageName").get(ai) as? String
+            }.getOrNull()
+            if (field != null) return field
+            runCatching {
+                ai.javaClass.getMethod("getPackageName").invoke(ai) as? String
+            }.getOrNull()
+        } else {
+            null
+        }
     } catch (_: Throwable) {
         null
     }
@@ -1067,20 +1095,22 @@ private fun XposedModule.hookQueryIntent(classLoader: ClassLoader): Boolean =
         val method =
             r.queryIntentActivitiesInternal ?: error("queryIntentActivitiesInternal not found")
         hook(method).intercept { chain ->
-            val intent = chain.args.getOrNull(0) as? Intent
-            val target =
-                intent?.component?.packageName ?: intent?.`package`
-                    ?: return@intercept chain.proceed()
-            if (isBlacklistedPackage(target)) return@intercept chain.proceed()
+            val result = chain.proceed()
             val callerUid = callingUidNow()
             val callerPkg = callingPkgForUid(callerUid)
             val userId = callerUid / UID_PER_USER_RANGE
-            if (!shouldProtectHide(target, userId)) return@intercept chain.proceed()
-            if (isCallerAllowedForHidden(callerUid, callerPkg, target)) {
-                return@intercept chain.proceed()
+            val list = result as? List<*> ?: return@intercept result
+            val filtered =
+                list.filterNot { item ->
+                    val pkg = pkgOfResolveInfo(item)
+                    pkg != null && !isBlacklistedPackage(pkg) &&
+                        shouldProtectHide(pkg, userId) &&
+                        !isCallerAllowedForHidden(callerUid, callerPkg, pkg)
+                }
+            if (filtered.size != list.size) {
+                Logger.debug { "query filtered ${list.size - filtered.size}" }
             }
-            Logger.debug { "query hidden pkg=$target caller=$callerPkg uid=$callerUid" }
-            emptyList<ResolveInfo>()
+            filtered
         }
         Logger.info("hooked queryIntentActivitiesInternal args=${method.parameterCount}")
     }.onFailure { Logger.warn("hookQueryIntent unavailable: ${it.message}") }.isSuccess

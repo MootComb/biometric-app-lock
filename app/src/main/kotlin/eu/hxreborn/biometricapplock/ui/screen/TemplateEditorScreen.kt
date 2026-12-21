@@ -163,6 +163,33 @@ fun TemplateEditorScreen(
                 }
             }
 
+            item { SettingsSectionHeader(title = stringResource(R.string.templates_section_behavior)) }
+            item {
+                SectionCard {
+                    Column(
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(
+                                    Tokens.PreferenceRowHorizontalPadding,
+                                    Tokens.PreferenceRowVerticalPadding,
+                                ),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.templates_lock_behavior_title),
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        ChoiceButtonGroup(
+                            options = LockBehavior.entries,
+                            selected = template.lockBehavior,
+                            onSelect = { update(template.copy(lockBehavior = it)) },
+                            label = { lockBehaviorLabel(it) },
+                        )
+                    }
+                }
+            }
+
             item { SettingsSectionHeader(title = stringResource(R.string.settings_lock)) }
             item {
                 PreferenceRow(
@@ -393,33 +420,6 @@ fun TemplateEditorScreen(
                                 label = { "$it" + "x" + "$it" },
                             )
                         }
-                    }
-                }
-            }
-
-            item { SettingsSectionHeader(title = stringResource(R.string.templates_section_behavior)) }
-            item {
-                SectionCard {
-                    Column(
-                        modifier =
-                            Modifier
-                                .fillMaxWidth()
-                                .padding(
-                                    Tokens.PreferenceRowHorizontalPadding,
-                                    Tokens.PreferenceRowVerticalPadding,
-                                ),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.templates_lock_behavior_title),
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        ChoiceButtonGroup(
-                            options = LockBehavior.entries,
-                            selected = template.lockBehavior,
-                            onSelect = { update(template.copy(lockBehavior = it)) },
-                            label = { lockBehaviorLabel(it) },
-                        )
                     }
                 }
             }

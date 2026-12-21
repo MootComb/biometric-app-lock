@@ -2,7 +2,9 @@
 
 package eu.hxreborn.biometricapplock.ui.screen
 
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -112,24 +114,26 @@ fun TemplatesScreen(
                     position = position,
                     onClick = { onEdit(template.id) },
                     trailing = {
-                        if (template.id != defaultId) {
-                            IconButton(
-                                onClick = { app.templateRepository.setDefault(template.id) },
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Star,
-                                    contentDescription = stringResource(R.string.templates_set_default),
-                                )
+                        Row(horizontalArrangement = Arrangement.spacedBy(Tokens.SpacingXs)) {
+                            if (template.id != defaultId) {
+                                IconButton(
+                                    onClick = { app.templateRepository.setDefault(template.id) },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Star,
+                                        contentDescription = stringResource(R.string.templates_set_default),
+                                    )
+                                }
                             }
-                        }
-                        if (template.id != defaultId) {
-                            IconButton(
-                                onClick = { app.templateRepository.delete(template.id) },
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Delete,
-                                    contentDescription = stringResource(R.string.templates_delete),
-                                )
+                            if (template.id != defaultId) {
+                                IconButton(
+                                    onClick = { app.templateRepository.delete(template.id) },
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Delete,
+                                        contentDescription = stringResource(R.string.templates_delete),
+                                    )
+                                }
                             }
                         }
                     },
