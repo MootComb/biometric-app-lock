@@ -353,9 +353,7 @@ private fun templateFor(
 ): Template {
     val key = packageKey(pkg, userId)
     val id = appTemplateIds[key] ?: defaultTemplateId
-    return templatesById[id]
-        ?: templatesById.values.firstOrNull()
-        ?: Template()
+    return templatesById[id] ?: Template()
 }
 
 internal fun getEffectiveRelockDelay(

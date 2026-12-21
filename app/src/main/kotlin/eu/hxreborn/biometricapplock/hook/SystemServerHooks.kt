@@ -1081,7 +1081,11 @@ private fun XposedModule.hookLauncherApps(classLoader: ClassLoader): Boolean =
             val filtered =
                 list.filterNot { item ->
                     val pkg = pkgOfLauncherItem(item)
-                    pkg != null && !isBlacklistedPackage(pkg) &&
+                    if (pkg == null) {
+                        Logger.warn("launcher item pkg null class=${item?.javaClass?.name}")
+                        return@filterNot false
+                    }
+                    !isBlacklistedPackage(pkg) &&
                         (shouldProtectHide(pkg, userId) || shouldProtectHideLauncher(pkg, userId))
                 }
             Logger.info(
@@ -1107,7 +1111,11 @@ private fun XposedModule.hookQueryIntent(classLoader: ClassLoader): Boolean =
             val filtered =
                 list.filterNot { item ->
                     val pkg = pkgOfResolveInfo(item)
-                    pkg != null && !isBlacklistedPackage(pkg) &&
+                    if (pkg == null) {
+                        Logger.warn("resolveInfo pkg null class=${item?.javaClass?.name}")
+                        return@filterNot false
+                    }
+                    !isBlacklistedPackage(pkg) &&
                         shouldProtectHide(pkg, userId) &&
                         !isCallerAllowedForHidden(callerUid, callerPkg, pkg)
                 }

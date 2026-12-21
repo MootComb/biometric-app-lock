@@ -283,34 +283,15 @@ fun SettingsScreen(
                     bottom = contentPadding.calculateBottomPadding() + Tokens.SpacingLg,
                 ),
         ) {
-            item { SettingsSectionHeader(title = stringResource(R.string.settings_updates)) }
+            item { SettingsSectionHeader(title = stringResource(R.string.settings_templates_title)) }
             item {
                 PreferenceRow(
-                    icon = Icons.Outlined.Download,
-                    title = stringResource(R.string.updates_check_title),
-                    summary = stringResource(R.string.updates_check_summary),
-                    position = SectionPosition.Top,
-                    onClick = {
-                        onShowUpdateSheet()
-                        coroutineScope.launch { app.updateRepository.checkNow() }
-                    },
-                    trailing = {
-                        if (showDotIndicator) {
-                            Box(
-                                modifier = Modifier.size(Tokens.SpacingSm).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
-                            )
-                        }
-                    },
-                )
-            }
-            item {
-                SwitchPreferenceRow(
-                    icon = Icons.Outlined.Update,
-                    title = stringResource(R.string.updates_auto_check_title),
-                    summary = stringResource(R.string.updates_auto_check_summary),
-                    checked = prefs.autoCheckUpdate,
-                    onCheckedChange = { save(Prefs.AUTO_CHECK_UPDATE, it) },
-                    position = SectionPosition.Bottom,
+                    icon = Icons.Outlined.Tune,
+                    title = stringResource(R.string.settings_templates_title),
+                    summary = stringResource(R.string.settings_templates_summary),
+                    position = SectionPosition.Single,
+                    onClick = onNavigateToTemplates,
+                    trailing = { Chevron() },
                 )
             }
 
@@ -575,18 +556,6 @@ fun SettingsScreen(
                 }
             }
 
-            item { SettingsSectionHeader(title = stringResource(R.string.settings_templates_title)) }
-            item {
-                PreferenceRow(
-                    icon = Icons.Outlined.Tune,
-                    title = stringResource(R.string.settings_templates_title),
-                    summary = stringResource(R.string.settings_templates_summary),
-                    position = SectionPosition.Single,
-                    onClick = onNavigateToTemplates,
-                    trailing = { Chevron() },
-                )
-            }
-
             item { SettingsSectionHeader(title = stringResource(R.string.settings_backup_title)) }
             item {
                 Row(
@@ -624,6 +593,37 @@ fun SettingsScreen(
                         Text(stringResource(R.string.backup_import))
                     }
                 }
+            }
+
+            item { SettingsSectionHeader(title = stringResource(R.string.settings_updates)) }
+            item {
+                PreferenceRow(
+                    icon = Icons.Outlined.Download,
+                    title = stringResource(R.string.updates_check_title),
+                    summary = stringResource(R.string.updates_check_summary),
+                    position = SectionPosition.Top,
+                    onClick = {
+                        onShowUpdateSheet()
+                        coroutineScope.launch { app.updateRepository.checkNow() }
+                    },
+                    trailing = {
+                        if (showDotIndicator) {
+                            Box(
+                                modifier = Modifier.size(Tokens.SpacingSm).clip(CircleShape).background(MaterialTheme.colorScheme.primary),
+                            )
+                        }
+                    },
+                )
+            }
+            item {
+                SwitchPreferenceRow(
+                    icon = Icons.Outlined.Update,
+                    title = stringResource(R.string.updates_auto_check_title),
+                    summary = stringResource(R.string.updates_auto_check_summary),
+                    checked = prefs.autoCheckUpdate,
+                    onCheckedChange = { save(Prefs.AUTO_CHECK_UPDATE, it) },
+                    position = SectionPosition.Bottom,
+                )
             }
 
             item { Spacer(Modifier.height(Tokens.SectionHeaderTopPadding)) }

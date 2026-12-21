@@ -33,9 +33,7 @@ class TemplateRepository(
     private fun load(): List<Template> = Template.listFromJson(Prefs.TEMPLATES.read(local))
 
     fun defaultTemplate(): Template =
-        _templates.value.firstOrNull { it.id == _defaultId.value }
-            ?: _templates.value.firstOrNull()
-            ?: Template()
+        _templates.value.firstOrNull { it.id == _defaultId.value } ?: Template()
 
     fun byId(id: String): Template? = _templates.value.firstOrNull { it.id == id }
 
@@ -45,6 +43,9 @@ class TemplateRepository(
         if (index >= 0) current[index] = template else current += template
         _templates.value = current
         local.edit { Prefs.TEMPLATES.write(this, Template.listToJson(current)) }
+        if (_defaultId.value.isEmpty()) {
+            setDefault(template.id)
+        }
     }
 
     fun delete(id: String) {
